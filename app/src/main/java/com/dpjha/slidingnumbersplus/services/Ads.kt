@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dpjha.slidingnumbersplus.BuildConfig
@@ -40,6 +41,31 @@ class Ads(private val activity: Activity) {
     private val handler = Handler(Looper.getMainLooper())
     private var rewardedRetries = 0
     private var interstitialRetries = 0
+    /** What the last consent check and ad loads said, for the hidden ad status panel. */
+    private var consentNote = "not checked"
+    private val loads = mutableStateMapOf<String, String>()
+
+    fun note(unit: String, error: LoadAdError?) {
+        loads[unit] = if (error == null) "loaded" else "error ${error.code}: ${error.message}"
+    }
+
+    fun status(): String {
+        val consent = UserMessagingPlatform.getConsentInformation(activity)
+        return listOf(
+            "Version: ${BuildConfig.VERSION_CODE}",
+            "Consent: $consentNote",
+            "Can request ads: ${consent.canRequestAds()}",
+            "Ad SDK ready: $ready",
+            "Banner: ${loads["banner"] ?: "no answer yet"}",
+            "Interstitial: ${loads["interstitial"] ?: "no answer yet"}",
+            "Rewarded: ${loads["rewarded"] ?: "no answer yet"}",
+        ).joinToString("\n")
+    }
+
+    /** Google's Ad Inspector. It opens only on phones registered as test devices in AdMob. */
+    fun openInspector(onError: (String) -> Unit) = MobileAds.openAdInspector(activity) { error ->
+        if (error != null) onError("error ${error.code}: ${error.message}")
+    }
     /** True once consent is settled and the ad SDK has started. */
     var ready by mutableStateOf(false)
         private set
@@ -54,13 +80,17 @@ class Ads(private val activity: Activity) {
             activity,
             ConsentRequestParameters.Builder().build(),
             {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                    consentNote = formError?.let { "form error ${it.errorCode}: ${it.message}" } ?: "ok"
                     privacyChoicesNeeded = consent.privacyOptionsRequirementStatus ==
                         ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
                     if (consent.canRequestAds()) load()
                 }
             },
-            { if (consent.canRequestAds()) load() },
+            { error ->
+                consentNote = "error ${error.errorCode}: ${error.message}"
+                if (consent.canRequestAds()) load()
+            },
         )
         if (consent.canRequestAds()) load()
     }
@@ -88,6 +118,7 @@ class Ads(private val activity: Activity) {
             override fun onAdLoaded(ad: RewardedAd) {
                 loadingRewarded = false
                 rewardedRetries = 0
+                note("rewarded", null)
                 rewarded = ad
                 rewardedReady = true
             }
@@ -95,6 +126,7 @@ class Ads(private val activity: Activity) {
             override fun onAdFailedToLoad(error: LoadAdError) {
                 loadingRewarded = false
                 rewardedReady = false
+                note("rewarded", error)
                 retryLater(rewardedRetries++) { loadRewarded() }
             }
         })
@@ -107,11 +139,13 @@ class Ads(private val activity: Activity) {
             override fun onAdLoaded(ad: InterstitialAd) {
                 loadingInterstitial = false
                 interstitialRetries = 0
+                note("interstitial", null)
                 interstitial = ad
             }
 
             override fun onAdFailedToLoad(error: LoadAdError) {
                 loadingInterstitial = false
+                note("interstitial", error)
                 retryLater(interstitialRetries++) { loadInterstitial() }
             }
         })

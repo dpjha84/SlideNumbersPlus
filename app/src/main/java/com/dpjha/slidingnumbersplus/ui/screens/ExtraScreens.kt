@@ -2,6 +2,12 @@ package com.dpjha.slidingnumbersplus.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import com.dpjha.slidingnumbersplus.services.Ads
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,11 +241,23 @@ fun PassportScreen(vm: AppViewModel) {
 }
 
 @Composable
-fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?) {
+fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?, ads: Ads) {
     val player = vm.player
     val s = player.stats
+    // hidden: press and hold the first card to see why ads are or are not loading
+    var adStatus by remember { mutableStateOf<String?>(null) }
     Page(vm, "Stats", "Your journey so far") {
-        Card {
+        adStatus?.let { text ->
+            Card {
+                Title("Ad status", 18)
+                Text(text, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Pill("Refresh") { adStatus = ads.status() }
+                    Pill("Ad Inspector") { ads.openInspector { adStatus = ads.status() + "\nInspector: " + it } }
+                }
+            }
+        }
+        Card(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { adStatus = ads.status() }) }) {
             val lines = listOf(
                 "Highest level" to player.reached, "Stars" to player.totalStars, "Puzzles solved" to s.wins,
                 "3-star solves" to s.threeStarWins, "Solved without boosters" to s.noAssistWins, "Moves made" to s.totalMoves,
