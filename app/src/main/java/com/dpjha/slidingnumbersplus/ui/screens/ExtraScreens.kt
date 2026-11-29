@@ -255,6 +255,12 @@ fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?, ads: Ads) {
                     Pill("Refresh") { adStatus = ads.status() }
                     Pill("Ad Inspector") { ads.openInspector { adStatus = ads.status() + "\nInspector: " + it } }
                 }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+                    Pill("Enable test mode") {
+                        ads.enableTestMode()
+                        adStatus = ads.status()
+                    }
+                }
             }
         }
         Card(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { adStatus = ads.status() }) }) {

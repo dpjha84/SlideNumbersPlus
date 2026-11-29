@@ -1,9 +1,12 @@
 package com.dpjha.slidingnumbersplus.services
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +16,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
@@ -20,6 +24,7 @@ import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 /**
@@ -49,6 +54,36 @@ class Ads(private val activity: Activity) {
         loads[unit] = if (error == null) "loaded" else "error ${error.code}: ${error.message}"
     }
 
+    /** Goes up when the banner has to be built again. */
+    var generation by mutableIntStateOf(0)
+        private set
+
+    /**
+     * Marks this phone, and only this phone, as a test device until the app is closed, then asks for
+     * all ads again. The SDK knows a phone by the MD5 of its Android id.
+     */
+    @SuppressLint("HardwareIds")
+    fun enableTestMode() {
+        if (!ready) return
+        val id = Settings.Secure.getString(activity.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
+        val hash = MessageDigest.getInstance("MD5").digest(id.toByteArray()).joinToString("") { "%02X".format(it) }
+        MobileAds.setRequestConfiguration(
+            RequestConfiguration.Builder().setTestDeviceIds(listOf(hash)).build(),
+        )
+        handler.removeCallbacksAndMessages(null)
+        loads.clear()
+        rewarded = null
+        rewardedReady = false
+        interstitial = null
+        loadingRewarded = false
+        loadingInterstitial = false
+        rewardedRetries = 0
+        interstitialRetries = 0
+        generation++
+        loadRewarded()
+        loadInterstitial()
+    }
+
     fun status(): String {
         val consent = UserMessagingPlatform.getConsentInformation(activity)
         return listOf(
@@ -56,6 +91,7 @@ class Ads(private val activity: Activity) {
             "Consent: $consentNote",
             "Can request ads: ${consent.canRequestAds()}",
             "Ad SDK ready: $ready",
+            "Test mode: ${AdRequest.Builder().build().isTestDevice(activity)}",
             "Banner: ${loads["banner"] ?: "no answer yet"}",
             "Interstitial: ${loads["interstitial"] ?: "no answer yet"}",
             "Rewarded: ${loads["rewarded"] ?: "no answer yet"}",
