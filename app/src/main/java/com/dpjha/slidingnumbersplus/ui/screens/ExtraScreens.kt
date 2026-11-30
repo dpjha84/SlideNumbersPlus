@@ -241,6 +241,7 @@ fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?) {
     Page(vm, "Stats", "Your journey so far") {
         Card {
             val lines = listOf(
+                "Total points" to player.totalPoints, "Daily points" to player.dailyPoints,
                 "Highest level" to player.reached, "Stars" to player.totalStars, "Puzzles solved" to s.wins,
                 "3-star solves" to s.threeStarWins, "Solved without boosters" to s.noAssistWins, "Moves made" to s.totalMoves,
                 "Hints used" to s.hintsUsed, "Daily puzzles solved" to s.dailyWins, "Best daily streak" to s.bestStreak,

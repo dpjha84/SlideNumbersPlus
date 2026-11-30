@@ -27,6 +27,8 @@ data class WinResult(
     val firstClear: Boolean,
     /** Streak chest opened by this win, if any. */
     val chest: Reward? = null,
+    /** Leaderboard points this solve scored. */
+    val points: Int = 0,
 )
 
 object Rules {
@@ -93,19 +95,21 @@ object Rules {
         totalMoves = totalMoves + session.moves,
     )
 
-    fun winLevel(player: Player, level: Int, session: Session): WinResult {
+    fun winLevel(player: Player, level: Int, session: Session, bestMoves: Int = Levels.spec(level).best): WinResult {
         val stars = session.stars
+        val points = Points.of(bestMoves, session.moves, session.assisted)
         val first = level !in player.stars
         val best = maxOf(stars, player.stars[level] ?: 0)
         val reward = if (first) Reward(coins = 40 + stars * 20, xp = stars * 20) else Reward(coins = 10, xp = 5)
         val next = player.add(reward).copy(
             stars = player.stars + (level to best),
+            points = player.points + (level to maxOf(points, player.pointsFor(level))),
             reached = maxOf(player.reached, level + 1),
             level = level + 1,
             board = null,
             stats = player.stats.plusWin(session, stars),
         )
-        return WinResult(next, stars, reward, first)
+        return WinResult(next, stars, reward, first, points = points)
     }
 
     /** The streak as it stands on [today]: zero once more days were missed than freezes cover. */
@@ -127,10 +131,18 @@ object Rules {
         else -> null
     }
 
-    fun winDaily(player: Player, today: Long, session: Session): WinResult {
+    fun winDaily(player: Player, today: Long, session: Session, bestMoves: Int = Levels.daily(today).best): WinResult {
         val stars = session.stars
+        val points = Points.of(bestMoves, session.moves, session.assisted)
         if (dailyDone(player, today)) {
-            return WinResult(player.copy(stats = player.stats.plusWin(session, stars)), stars, Reward(), false)
+            // a replay only adds what it improves on the day's best
+            val gain = if (player.lastDaily == today) (points - player.dailyBest).coerceAtLeast(0) else 0
+            val next = player.copy(
+                stats = player.stats.plusWin(session, stars),
+                dailyPoints = player.dailyPoints + gain,
+                dailyBest = player.dailyBest + gain,
+            )
+            return WinResult(next, stars, Reward(), false, points = points)
         }
         val alive = liveStreak(player, today)
         val missed = if (alive > 0) (today - player.lastDaily - 1).coerceAtLeast(0).toInt() else 0
@@ -140,6 +152,8 @@ object Rules {
         var next = player.add(reward).copy(
             streak = streak,
             lastDaily = today,
+            dailyPoints = player.dailyPoints + points,
+            dailyBest = points,
             freezes = player.freezes - missed,
             stats = player.stats.plusWin(session, stars).copy(
                 dailyWins = player.stats.dailyWins + 1,
@@ -147,7 +161,7 @@ object Rules {
             ),
         )
         if (chest != null) next = next.add(chest)
-        return WinResult(next, stars, reward, true, chest)
+        return WinResult(next, stars, reward, true, chest, points)
     }
 
     fun claimable(player: Player): List<Achievement> =
@@ -189,7 +203,11 @@ object Rules {
         val ahead = if (compareValuesBy(cloud, local, { it.reached }, { it.totalStars }, { it.xp }) > 0) cloud else local
         val stars = (local.stars.keys + cloud.stars.keys).associateWith { maxOf(local.stars[it] ?: 0, cloud.stars[it] ?: 0) }
         val daily = if (cloud.lastDaily > local.lastDaily) cloud else local
+        val points = (local.points.keys + cloud.points.keys).associateWith { maxOf(local.pointsFor(it), cloud.pointsFor(it)) }
         return ahead.copy(
+            points = points,
+            dailyPoints = maxOf(local.dailyPoints, cloud.dailyPoints),
+            dailyBest = if (local.lastDaily == cloud.lastDaily) maxOf(local.dailyBest, cloud.dailyBest) else daily.dailyBest,
             stars = stars,
             reached = maxOf(local.reached, cloud.reached),
             streak = daily.streak,

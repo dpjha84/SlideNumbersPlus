@@ -46,8 +46,18 @@ data class Player(
     val soundOn: Boolean = true,
     val hapticsOn: Boolean = true,
     val reviewAsked: Boolean = false,
+    /** Best points per level. Levels cleared before points existed have no entry. */
+    val points: Map<Int, Int> = emptyMap(),
+    /** Points from daily puzzles, one day's best at a time. */
+    val dailyPoints: Int = 0,
+    /** What the day of [lastDaily] has earned so far. */
+    val dailyBest: Int = 0,
 ) {
     val totalStars: Int get() = stars.values.sum()
+
+    fun pointsFor(level: Int): Int = points[level] ?: Points.forStars(stars[level] ?: 0)
+
+    val totalPoints: Int get() = stars.keys.sumOf { pointsFor(it) }
 
     fun encode(): Map<String, String> = buildMap {
         put("v", "1")
@@ -82,6 +92,9 @@ data class Player(
         put("sound", soundOn.toString())
         put("haptics", hapticsOn.toString())
         put("reviewAsked", reviewAsked.toString())
+        put("points", points.entries.joinToString(",") { "${it.key}:${it.value}" })
+        put("dailyPoints", dailyPoints.toString())
+        put("dailyBest", dailyBest.toString())
     }
 
     companion object {
@@ -121,6 +134,14 @@ data class Player(
                 soundOn = map["sound"]?.toBooleanStrictOrNull() ?: true,
                 hapticsOn = map["haptics"]?.toBooleanStrictOrNull() ?: true,
                 reviewAsked = map["reviewAsked"]?.toBooleanStrictOrNull() ?: false,
+                points = map["points"].orEmpty().split(',').mapNotNull {
+                    val parts = it.split(':')
+                    val level = parts.getOrNull(0)?.toIntOrNull()
+                    val value = parts.getOrNull(1)?.toIntOrNull()
+                    if (level != null && value != null) level to value.coerceIn(0, 1000) else null
+                }.toMap(),
+                dailyPoints = int("dailyPoints", 0),
+                dailyBest = int("dailyBest", 0),
             )
         }
 

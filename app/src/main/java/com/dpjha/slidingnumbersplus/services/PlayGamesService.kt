@@ -50,15 +50,26 @@ object PlayGamesService {
         }
     }
 
-    /** Opens the leaderboard, or the achievements list, signing in first if needed. */
-    fun open(activity: Activity, onUnavailable: () -> Unit) {
+    private fun leaderboards(activity: Activity, player: Player): List<Pair<String, Long>> = listOf(
+        activity.getString(R.string.gpgs_leaderboard_points) to player.totalPoints.toLong(),
+        activity.getString(R.string.gpgs_leaderboard_daily) to player.dailyPoints.toLong(),
+    ).filter { it.first.isNotBlank() }
+
+    private fun submit(activity: Activity, player: Player) {
+        val client = PlayGames.getLeaderboardsClient(activity)
+        for ((id, score) in leaderboards(activity, player)) if (score > 0) client.submitScore(id, score)
+    }
+
+    /** Opens the leaderboards, or the achievements list, signing in first if needed. */
+    fun open(activity: Activity, player: Player, onUnavailable: () -> Unit) {
         if (!ready) return onUnavailable()
         val client = PlayGames.getGamesSignInClient(activity)
         client.signIn().addOnCompleteListener { task ->
             if (!task.isSuccessful || !task.result.isAuthenticated) return@addOnCompleteListener onUnavailable()
-            val leaderboard = activity.getString(R.string.gpgs_leaderboard_stars)
-            val intent = if (leaderboard.isNotBlank()) {
-                PlayGames.getLeaderboardsClient(activity).getLeaderboardIntent(leaderboard)
+            // send the latest totals first, so players from before points appear straight away
+            submit(activity, player)
+            val intent = if (leaderboards(activity, player).isNotEmpty()) {
+                PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
             } else {
                 PlayGames.getAchievementsClient(activity).achievementsIntent
             }
@@ -67,10 +78,9 @@ object PlayGamesService {
         }
     }
 
-    /** Sends total stars to the leaderboard and unlocks earned achievements. */
+    /** Sends both point totals to the leaderboards and unlocks earned achievements. */
     fun report(activity: Activity, player: Player) = whenSignedIn(activity) {
-        val leaderboard = activity.getString(R.string.gpgs_leaderboard_stars)
-        if (leaderboard.isNotBlank()) PlayGames.getLeaderboardsClient(activity).submitScore(leaderboard, player.totalStars.toLong())
+        submit(activity, player)
         val client = PlayGames.getAchievementsClient(activity)
         for (achievement in Rules.achievements) {
             if (achievement.progress(player) < achievement.target) continue

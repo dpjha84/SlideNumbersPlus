@@ -4,7 +4,7 @@ Name (chosen by DP, replaces "Sliding Numbers+"): Play Store title **Sliding Num
 
 ## Who and what
 - Owner: DP, studio **Pixel Pocket** (Instagram @pixelpocket.apps).
-- Native Kotlin/Compose rebuild of **Sliding Numbers+**, now Sliding Numbers: City Puzzle (`com.dpjha.slidingnumbersplus`), versionCode 309, upgrading the existing Play listing. It follows his ColorSort game's systems and polish, with sliding-puzzle gameplay.
+- Native Kotlin/Compose rebuild of **Sliding Numbers+**, now Sliding Numbers: City Puzzle (`com.dpjha.slidingnumbersplus`), versionCode 310, upgrading the existing Play listing. It follows his ColorSort game's systems and polish, with sliding-puzzle gameplay.
 - Work is on branch `v3-rewrite`. `main` holds an unrelated old React project.
 - There is no Android SDK in the cloud workspace: **CI is the only compiler**. Push, then read the result.
 
@@ -54,3 +54,7 @@ Music (DP, 27 Nov): silent outside the puzzle screen, fades in over about 2.5 s 
 
 Nothing may cover the banner and the banner may cover nothing: it sits in its own band under a divider.
 Failed full-screen ad loads are retried three times (30 s, 60 s, 120 s). The AdMob account needs a published consent message for this app.
+
+## Points and leaderboards
+
+`game/Points.kt` scores each solve. Total points and daily points go to two Play Games leaderboards once `games_app_id`, `gpgs_leaderboard_points` and `gpgs_leaderboard_daily` are filled in `res/values/play_games_ids.xml`.

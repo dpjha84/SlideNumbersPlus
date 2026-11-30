@@ -171,7 +171,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun finish(a: Attempt) {
-        val won = if (a.daily) Rules.winDaily(player, today(), a.session) else Rules.winLevel(player, a.spec.level, a.session)
+        val won = if (a.daily) {
+            Rules.winDaily(player, today(), a.session, a.spec.best)
+        } else {
+            Rules.winLevel(player, a.spec.level, a.session, a.spec.best)
+        }
         update(won.player)
         result = won
     }

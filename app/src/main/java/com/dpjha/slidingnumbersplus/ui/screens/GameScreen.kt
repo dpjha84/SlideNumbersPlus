@@ -84,6 +84,7 @@ import com.dpjha.slidingnumbersplus.ui.panel
 import com.dpjha.slidingnumbersplus.ui.press
 import com.dpjha.slidingnumbersplus.ui.theme.Coral
 import com.dpjha.slidingnumbersplus.ui.theme.Cream
+import com.dpjha.slidingnumbersplus.ui.theme.Gold
 import com.dpjha.slidingnumbersplus.ui.theme.Display
 import com.dpjha.slidingnumbersplus.ui.theme.Ink
 import com.dpjha.slidingnumbersplus.ui.theme.Teal
@@ -234,6 +235,7 @@ private fun WinPanel(vm: AppViewModel, attempt: Attempt, result: WinResult, calm
             Title(listOf("Solved!", "Nicely done!", "Brilliant!")[stars - 1], 46, Modifier.padding(top = 6.dp))
             val m = attempt.session.moves
             Small("${spec.city} in $m ${if (m == 1) "move" else "moves"}", size = 14)
+            Title("${count(result.points)} points", 22, Modifier.padding(top = 2.dp), color = Gold)
 
             val done = if (attempt.daily) 0 else spec.stepInCity + 1
             Row(

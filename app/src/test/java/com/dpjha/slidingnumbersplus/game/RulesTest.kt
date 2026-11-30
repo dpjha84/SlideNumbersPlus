@@ -143,4 +143,32 @@ class RulesTest {
         val a = Levels.newEngine(Levels.daily(20_800)).tiles().toList()
         assertEquals(a, Levels.newEngine(Levels.daily(20_800)).tiles().toList())
     }
+
+    @Test
+    fun pointsRewardFewMovesAndBoostersAreCapped() {
+        assertEquals(1000, Points.of(20, 20, false))
+        assertEquals(1000, Points.of(20, 12, false))
+        assertEquals(550, Points.of(20, 40, false))
+        assertEquals(Points.ASSISTED_CAP, Points.of(20, 20, true))
+    }
+
+    @Test
+    fun onlyTheBestScoreOfALevelCounts() {
+        val old = Player(stars = mapOf(1 to 3), reached = 2)
+        assertEquals(450, old.totalPoints)
+        val replayed = Rules.winLevel(old, 1, nearlySolved(), 1).player
+        assertEquals(1000, replayed.totalPoints)
+        assertEquals(1000, Player.decode(replayed.encode()).totalPoints)
+    }
+
+    @Test
+    fun dailyPointsAddOnlyTheImprovementOnAReplay() {
+        fun solve(assisted: Boolean) = nearlySolved().also { if (assisted) it.markAssisted() }
+        val first = Rules.winDaily(Player(), 100, solve(true), 1).player
+        assertEquals(700, first.dailyPoints)
+        val better = Rules.winDaily(first, 100, solve(false), 1).player
+        assertEquals(1000, better.dailyPoints)
+        assertEquals(1000, Rules.winDaily(better, 100, solve(true), 1).player.dailyPoints)
+        assertEquals(2000, Rules.winDaily(better, 101, solve(false), 1).player.dailyPoints)
+    }
 }
