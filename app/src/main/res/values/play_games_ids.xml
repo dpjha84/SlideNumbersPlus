@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Paste the ids from Play Console > Play Games Services here. Empty values switch the feature off. -->
 <resources>
-    <string name="games_app_id" translatable="false"></string>
-    <string name="gpgs_leaderboard_points" translatable="false"></string>
-    <string name="gpgs_leaderboard_daily" translatable="false"></string>
+    <string name="games_app_id" translatable="false">835736831035</string>
+    <string name="gpgs_leaderboard_points" translatable="false">CgkIu4iwrqkYEAIQAQ</string>
+    <string name="gpgs_leaderboard_daily" translatable="false">CgkIu4iwrqkYEAIQAg</string>
     <string name="gpgs_achievement_first_win" translatable="false"></string>
     <string name="gpgs_achievement_wins_10" translatable="false"></string>
     <string name="gpgs_achievement_wins_50" translatable="false"></string>
