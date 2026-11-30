@@ -6,7 +6,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color as AndroidColor
@@ -172,7 +171,7 @@ class MainActivity : ComponentActivity() {
                         Screen.THEMES -> ThemesScreen(vm)
                         Screen.SHOP -> ShopScreen(vm, if (ads.rewardedReady) ({ ads.showRewarded { vm.addCoins(Rules.AD_COINS) } }) else null)
                         Screen.PASSPORT -> PassportScreen(vm)
-                        Screen.STATS -> StatsScreen(vm, if (ads.privacyChoicesNeeded) ({ ads.showPrivacyChoices() }) else null, ads)
+                        Screen.STATS -> StatsScreen(vm, if (ads.privacyChoicesNeeded) ({ ads.showPrivacyChoices() }) else null)
                     }
                 }
                 // lists fade out at the bottom, so a half-shown card reads as "scroll for more"
@@ -190,9 +189,7 @@ class MainActivity : ComponentActivity() {
             if (ads.hasBanner) {
                 // a solid band with a divider keeps the ad visibly apart from the game
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Cream.copy(alpha = 0.18f)))
-                key(ads.generation) {
-                    BannerAd(ads.ready && !splash, Modifier.background(Ink).padding(top = 12.dp)) { ads.note("banner", it) }
-                }
+                BannerAd(ads.ready && !splash, Modifier.background(Ink).padding(top = 12.dp))
             }
             }
         }

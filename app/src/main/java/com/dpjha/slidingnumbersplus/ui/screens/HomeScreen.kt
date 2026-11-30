@@ -105,7 +105,7 @@ class HomeActions(
 fun HomeScreen(vm: AppViewModel, calm: Boolean, actions: HomeActions) {
     val player = vm.player
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val short = maxHeight < 690.dp
+        val short = maxHeight < 660.dp
         val screenHeight = maxHeight
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = screenHeight)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +118,9 @@ fun HomeScreen(vm: AppViewModel, calm: Boolean, actions: HomeActions) {
             }
             Logo(Modifier.fillMaxWidth().height(if (short) 104.dp else 140.dp))
             // lets the city show between the title and the controls
-            Spacer(Modifier.height((screenHeight - if (short) 560.dp else 640.dp).coerceAtLeast(12.dp)))
+            // takes only the height that is left over, so the page scrolls only when it truly cannot fit
+            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.weight(1f))
             Route(vm)
             val spec = Levels.spec(player.level)
             GoldButton(
