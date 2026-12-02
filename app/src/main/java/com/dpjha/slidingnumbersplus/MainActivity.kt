@@ -61,6 +61,8 @@ import com.dpjha.slidingnumbersplus.ui.screens.HomeActions
 import com.dpjha.slidingnumbersplus.ui.screens.HomeScreen
 import com.dpjha.slidingnumbersplus.ui.screens.LevelsScreen
 import com.dpjha.slidingnumbersplus.ui.screens.PassportScreen
+import com.dpjha.slidingnumbersplus.ui.screens.RankingsScreen
+import com.dpjha.slidingnumbersplus.ui.screens.SettingsScreen
 import com.dpjha.slidingnumbersplus.ui.screens.RewardsScreen
 import com.dpjha.slidingnumbersplus.ui.screens.ShopScreen
 import com.dpjha.slidingnumbersplus.ui.screens.StatsScreen
@@ -171,7 +173,9 @@ class MainActivity : ComponentActivity() {
                         Screen.THEMES -> ThemesScreen(vm)
                         Screen.SHOP -> ShopScreen(vm, if (ads.rewardedReady) ({ ads.showRewarded { vm.addCoins(Rules.AD_COINS) } }) else null)
                         Screen.PASSPORT -> PassportScreen(vm)
-                        Screen.STATS -> StatsScreen(vm, if (ads.privacyChoicesNeeded) ({ ads.showPrivacyChoices() }) else null)
+                        Screen.STATS -> StatsScreen(vm)
+                        Screen.RANKINGS -> RankingsScreen(vm, homeActions())
+                        Screen.SETTINGS -> SettingsScreen(vm, homeActions())
                     }
                 }
                 // lists fade out at the bottom, so a half-shown card reads as "scroll for more"
@@ -229,11 +233,12 @@ class MainActivity : ComponentActivity() {
                 view(storeLink())
             }
         },
-        playGames = if (PlayGamesService.configured(this)) {
-            { PlayGamesService.open(this, vm.player) { why -> vm.message = "Play Games is not available ($why)" } }
+        openBoard = if (PlayGamesService.configured(this)) {
+            { board -> PlayGamesService.open(this, vm.player, board) { why -> vm.message = "Could not open this right now ($why)" } }
         } else {
             null
         },
+        adPrivacy = if (ads.privacyChoicesNeeded) ({ ads.showPrivacyChoices() }) else null,
     )
 
     private fun storeLink() = "https://play.google.com/store/apps/details?id=com.dpjha.slidingnumbersplus"

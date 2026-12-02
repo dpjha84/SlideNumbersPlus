@@ -25,7 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, LEVELS, GAME, REWARDS, THEMES, SHOP, PASSPORT, STATS }
+enum class Screen { HOME, LEVELS, GAME, REWARDS, THEMES, SHOP, PASSPORT, STATS, RANKINGS, SETTINGS }
 
 /** One board being played. [id] changes whenever the board is dealt afresh. */
 class Attempt(val spec: LevelSpec, val session: Session, val daily: Boolean, val id: Int)

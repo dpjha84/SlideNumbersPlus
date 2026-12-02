@@ -10,6 +10,8 @@ import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.gms.games.SnapshotsClient
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange
 
+enum class Board { TOTAL, DAILY, ACHIEVEMENTS }
+
 private const val SAVE_NAME = "progress"
 
 private val achievementIds = mapOf(
@@ -63,28 +65,33 @@ object PlayGamesService {
     private fun describe(e: Exception?): String =
         (e as? com.google.android.gms.common.api.ApiException)?.let { "code ${it.statusCode}" } ?: (e?.javaClass?.simpleName ?: "unknown")
 
-    /** Opens the leaderboards, or the achievements list, signing in first if needed. */
-    fun open(activity: Activity, player: Player, onUnavailable: (String) -> Unit) {
+    /** Opens one leaderboard or the achievements list, signing in first if needed. */
+    fun open(activity: Activity, player: Player, board: Board, onUnavailable: (String) -> Unit) {
         if (!ready) return onUnavailable("not set up")
+        val id = when (board) {
+            Board.TOTAL -> activity.getString(R.string.gpgs_leaderboard_points)
+            Board.DAILY -> activity.getString(R.string.gpgs_leaderboard_daily)
+            Board.ACHIEVEMENTS -> "-"
+        }
+        if (id.isBlank()) return onUnavailable("not set up")
         val client = PlayGames.getGamesSignInClient(activity)
         client.signIn().addOnCompleteListener { task ->
             if (!task.isSuccessful) return@addOnCompleteListener onUnavailable("sign-in failed: ${describe(task.exception)}")
             if (!task.result.isAuthenticated) return@addOnCompleteListener onUnavailable("not signed in")
             // send the latest totals first, so players from before points appear straight away
             submit(activity, player)
-            val intent = if (leaderboards(activity, player).isNotEmpty()) {
-                PlayGames.getLeaderboardsClient(activity).allLeaderboardsIntent
-            } else {
+            unlockEarned(activity, player)
+            val intent = if (board == Board.ACHIEVEMENTS) {
                 PlayGames.getAchievementsClient(activity).achievementsIntent
+            } else {
+                PlayGames.getLeaderboardsClient(activity).getLeaderboardIntent(id)
             }
             intent.addOnSuccessListener { @Suppress("DEPRECATION") activity.startActivityForResult(it, 9001) }
-                .addOnFailureListener { onUnavailable("leaderboards failed: ${describe(it)}") }
+                .addOnFailureListener { onUnavailable("could not open: ${describe(it)}") }
         }
     }
 
-    /** Sends both point totals to the leaderboards and unlocks earned achievements. */
-    fun report(activity: Activity, player: Player) = whenSignedIn(activity) {
-        submit(activity, player)
+    private fun unlockEarned(activity: Activity, player: Player) {
         val client = PlayGames.getAchievementsClient(activity)
         for (achievement in Rules.achievements) {
             if (achievement.progress(player) < achievement.target) continue
@@ -92,6 +99,12 @@ object PlayGamesService {
             val id = activity.getString(res)
             if (id.isNotBlank()) client.unlock(id)
         }
+    }
+
+    /** Sends both point totals to the leaderboards and unlocks earned achievements. */
+    fun report(activity: Activity, player: Player) = whenSignedIn(activity) {
+        submit(activity, player)
+        unlockEarned(activity, player)
     }
 
     /**

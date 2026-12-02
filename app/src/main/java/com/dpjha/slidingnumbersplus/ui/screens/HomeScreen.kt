@@ -30,7 +30,7 @@ import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
@@ -72,6 +72,7 @@ import com.dpjha.slidingnumbersplus.ui.Pill
 import com.dpjha.slidingnumbersplus.ui.RoundButton
 import com.dpjha.slidingnumbersplus.ui.Screen
 import com.dpjha.slidingnumbersplus.ui.Small
+import com.dpjha.slidingnumbersplus.services.Board
 import com.dpjha.slidingnumbersplus.ui.TextLink
 import com.dpjha.slidingnumbersplus.ui.Title
 import com.dpjha.slidingnumbersplus.ui.Token
@@ -97,8 +98,10 @@ class HomeActions(
     val share: () -> Unit,
     val follow: () -> Unit,
     val rate: () -> Unit,
-    /** Null when Play Games is not set up. */
-    val playGames: (() -> Unit)?,
+    /** Opens a leaderboard or the achievements list; null when they are not set up. */
+    val openBoard: ((Board) -> Unit)?,
+    /** Null where no ad privacy choice is needed. */
+    val adPrivacy: (() -> Unit)?,
 )
 
 @Composable
@@ -141,19 +144,15 @@ fun HomeScreen(vm: AppViewModel, calm: Boolean, actions: HomeActions) {
                     NavButton(Icons.Rounded.MenuBook, "Passport", Coral) { vm.open(Screen.PASSPORT) }
                     NavButton(Icons.Rounded.BarChart, "Stats", Violet) { vm.open(Screen.STATS) }
                     NavButton(Icons.Rounded.Share, "Share", Color(0xFF6CC6FF)) { vm.click(); actions.share() }
-                    val games = actions.playGames
-                    if (games != null) NavButton(Icons.Rounded.SportsEsports, "Play Games", Color(0xFF43E6A0)) { vm.click(); games() }
+                    NavButton(Icons.Rounded.EmojiEvents, "Rankings", Color(0xFF43E6A0)) { vm.open(Screen.RANKINGS) }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 TextLink("Follow us") { actions.follow() }
                 TextLink("Rate us") { actions.rate() }
-                Small("Pixel Pocket, v${BuildConfig.VERSION_NAME}", Modifier.padding(start = 8.dp))
+                TextLink("Settings") { vm.open(Screen.SETTINGS) }
             }
-            Small(
-                "Instrument samples: tonejs-instruments, CC BY 3.0",
-                Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp), size = 10, color = Cream.copy(alpha = 0.6f),
-            )
+            Spacer(Modifier.height(4.dp))
         }
     }
 }

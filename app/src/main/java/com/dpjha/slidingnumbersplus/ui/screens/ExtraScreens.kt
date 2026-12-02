@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.dpjha.slidingnumbersplus.R
+import com.dpjha.slidingnumbersplus.ui.Screen
+import com.dpjha.slidingnumbersplus.services.Board
+import com.dpjha.slidingnumbersplus.BuildConfig
 import com.dpjha.slidingnumbersplus.game.Item
 import com.dpjha.slidingnumbersplus.game.Levels
 import com.dpjha.slidingnumbersplus.game.Reward
@@ -235,7 +238,7 @@ fun PassportScreen(vm: AppViewModel) {
 }
 
 @Composable
-fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?) {
+fun StatsScreen(vm: AppViewModel) {
     val player = vm.player
     val s = player.stats
     Page(vm, "Stats", "Your journey so far") {
@@ -253,8 +256,52 @@ fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BoardRow(label: String, value: Int, open: ((Board) -> Unit)?, board: Board) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 14.sp)
+            Text(count(value), style = TextStyle(fontFamily = Display, fontSize = 20.sp, color = Gold))
+        }
+        if (open != null) Pill("View", onClick = { open(board) })
+    }
+}
+
+@Composable
+fun RankingsScreen(vm: AppViewModel, actions: HomeActions) {
+    val player = vm.player
+    val open = actions.openBoard
+    Page(vm, "Rankings", "See how you compare") {
         Card {
-            Title("Settings", 18)
+            Title("Leaderboards", 18)
+            BoardRow("Total points", player.totalPoints, open, Board.TOTAL)
+            BoardRow("Daily puzzle points", player.dailyPoints, open, Board.DAILY)
+            Small("Every solve scores up to 1,000 points. Fewer moves earn more, and boosters cap a solve at 700.", Modifier.padding(top = 10.dp))
+        }
+        Card {
+            val earned = Rules.achievements.count { it.progress(player) >= it.target }
+            Title("Achievements", 18)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("$earned of ${Rules.achievements.size} earned", fontSize = 14.sp)
+                    Small("Claim the coins and gems for each one in Rewards.", Modifier.padding(top = 2.dp))
+                }
+                if (open != null) Pill("View", onClick = { open(Board.ACHIEVEMENTS) })
+            }
+            Pill("Open Rewards", Gold, Color(0xFF4A2400), modifier = Modifier.padding(top = 10.dp)) { vm.open(Screen.REWARDS) }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(vm: AppViewModel, actions: HomeActions) {
+    val player = vm.player
+    Page(vm, "Settings", "Sound, privacy and more") {
+        Card {
+            Title("Sound", 18)
             for ((label, on, toggle) in listOf(
                 Triple("Music", player.musicOn, vm::toggleMusic),
                 Triple("Sound effects", player.soundOn, vm::toggleSound),
@@ -265,12 +312,35 @@ fun StatsScreen(vm: AppViewModel, adPrivacy: (() -> Unit)?) {
                     Pill(if (on) "On" else "Off", if (on) Teal else Color.White.copy(alpha = 0.2f), if (on) Color(0xFF05332D) else Cream) { toggle() }
                 }
             }
-            if (adPrivacy != null) {
+        }
+        Card {
+            Title("Spread the word", 18)
+            for ((label, button, action) in listOf(
+                Triple("Tell a friend", "Share", actions.share),
+                Triple("Enjoying the game?", "Rate us", actions.rate),
+                Triple("News and new puzzles", "Follow us", actions.follow),
+            )) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = 14.sp)
+                    Pill(button, onClick = action)
+                }
+            }
+        }
+        val adPrivacy = actions.adPrivacy
+        if (adPrivacy != null) {
+            Card {
+                Title("Privacy", 18)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Ad privacy choices", fontSize = 14.sp)
                     Pill("Review", onClick = adPrivacy)
                 }
             }
+        }
+        Card {
+            Title("About", 18)
+            Small("Sliding Numbers: City Puzzle, version ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 6.dp))
+            Small("Made by Pixel Pocket", Modifier.padding(top = 2.dp))
+            Small("Instrument samples: tonejs-instruments, CC BY 3.0", Modifier.padding(top = 2.dp))
         }
     }
 }
