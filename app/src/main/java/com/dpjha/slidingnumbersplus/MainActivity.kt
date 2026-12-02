@@ -230,7 +230,7 @@ class MainActivity : ComponentActivity() {
             }
         },
         playGames = if (PlayGamesService.configured(this)) {
-            { PlayGamesService.open(this, vm.player) { vm.message = "Play Games is not available right now" } }
+            { PlayGamesService.open(this, vm.player) { why -> vm.message = "Play Games is not available ($why)" } }
         } else {
             null
         },

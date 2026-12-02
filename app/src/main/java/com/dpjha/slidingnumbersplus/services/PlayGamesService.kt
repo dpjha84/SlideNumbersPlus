@@ -60,12 +60,16 @@ object PlayGamesService {
         for ((id, score) in leaderboards(activity, player)) if (score > 0) client.submitScore(id, score)
     }
 
+    private fun describe(e: Exception?): String =
+        (e as? com.google.android.gms.common.api.ApiException)?.let { "code ${it.statusCode}" } ?: (e?.javaClass?.simpleName ?: "unknown")
+
     /** Opens the leaderboards, or the achievements list, signing in first if needed. */
-    fun open(activity: Activity, player: Player, onUnavailable: () -> Unit) {
-        if (!ready) return onUnavailable()
+    fun open(activity: Activity, player: Player, onUnavailable: (String) -> Unit) {
+        if (!ready) return onUnavailable("not set up")
         val client = PlayGames.getGamesSignInClient(activity)
         client.signIn().addOnCompleteListener { task ->
-            if (!task.isSuccessful || !task.result.isAuthenticated) return@addOnCompleteListener onUnavailable()
+            if (!task.isSuccessful) return@addOnCompleteListener onUnavailable("sign-in failed: ${describe(task.exception)}")
+            if (!task.result.isAuthenticated) return@addOnCompleteListener onUnavailable("not signed in")
             // send the latest totals first, so players from before points appear straight away
             submit(activity, player)
             val intent = if (leaderboards(activity, player).isNotEmpty()) {
@@ -74,7 +78,7 @@ object PlayGamesService {
                 PlayGames.getAchievementsClient(activity).achievementsIntent
             }
             intent.addOnSuccessListener { @Suppress("DEPRECATION") activity.startActivityForResult(it, 9001) }
-                .addOnFailureListener { onUnavailable() }
+                .addOnFailureListener { onUnavailable("leaderboards failed: ${describe(it)}") }
         }
     }
 
