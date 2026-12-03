@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dpjha.slidingnumbersplus.services.Ads
 import com.dpjha.slidingnumbersplus.services.BannerAd
+import com.dpjha.slidingnumbersplus.services.AdsPause
 import com.dpjha.slidingnumbersplus.services.PlayGamesService
 import com.dpjha.slidingnumbersplus.services.askForReview
 import com.dpjha.slidingnumbersplus.ui.AppViewModel
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
             if (wanted == null) return@LaunchedEffect
             vm.emptyBooster = null
             when {
+                AdsPause.active() -> vm.refill(wanted)
                 !ads.hasRewarded -> vm.message = "Get more in the shop."
                 ads.rewardedReady -> ads.showRewarded { vm.refill(wanted) }
                 else -> {
@@ -171,7 +173,8 @@ class MainActivity : ComponentActivity() {
                         Screen.GAME -> vm.attempt?.let { attempt -> GameScreen(vm, attempt, calm, ::nextLevel) }
                         Screen.REWARDS -> RewardsScreen(vm)
                         Screen.THEMES -> ThemesScreen(vm)
-                        Screen.SHOP -> ShopScreen(vm, if (ads.rewardedReady) ({ ads.showRewarded { vm.addCoins(Rules.AD_COINS) } }) else null)
+                        Screen.SHOP -> if (AdsPause.active()) ShopScreen(vm, { freeCoins() }, free = true)
+                        else ShopScreen(vm, if (ads.rewardedReady) ({ ads.showRewarded { vm.addCoins(Rules.AD_COINS) } }) else null)
                         Screen.PASSPORT -> PassportScreen(vm)
                         Screen.STATS -> StatsScreen(vm)
                         Screen.RANKINGS -> RankingsScreen(vm, homeActions())
@@ -212,6 +215,19 @@ class MainActivity : ComponentActivity() {
                 .clip(RoundedCornerShape(14.dp)).background(Cream).padding(horizontal = 14.dp, vertical = 9.dp),
             color = Ink, fontSize = 13.sp, textAlign = TextAlign.Center,
         )
+    }
+
+    private var lastFreeCoins = 0L
+
+    /** While ads are paused the shop's coin gift is free, once every few minutes. */
+    private fun freeCoins() {
+        val now = System.currentTimeMillis()
+        if (now - lastFreeCoins < 5 * 60_000L) {
+            vm.message = "Come back in a few minutes for more"
+        } else {
+            lastFreeCoins = now
+            vm.addCoins(Rules.AD_COINS)
+        }
     }
 
     /** A short ad now and then between levels, never in the first city. */

@@ -22,19 +22,29 @@ import com.google.android.ump.UserMessagingPlatform
 import kotlin.concurrent.thread
 
 /**
+ * The AdMob account is suspended until about the end of December 2026. Until [UNTIL_MS] (5 Jan 2027, UTC)
+ * the app asks for no ads at all and gives what ads used to give for free. After that date ads return on their own.
+ */
+object AdsPause {
+    const val UNTIL_MS = 1799107200000L
+    fun active(): Boolean = System.currentTimeMillis() < UNTIL_MS
+}
+
+/**
  * Banner, rewarded and between-level ads, behind the consent form. Debug builds use Google's test units.
  * A release build with no ad unit ids shows no ads and never starts the ad SDK.
  */
 class Ads(private val activity: Activity) {
-    val hasBanner = BuildConfig.ADS_BANNER.isNotBlank()
-    private val enabled = hasBanner || BuildConfig.ADS_REWARDED.isNotBlank() || BuildConfig.ADS_INTERSTITIAL.isNotBlank()
+    private val paused = AdsPause.active()
+    val hasBanner = !paused && BuildConfig.ADS_BANNER.isNotBlank()
+    private val enabled = !paused && (hasBanner || BuildConfig.ADS_REWARDED.isNotBlank() || BuildConfig.ADS_INTERSTITIAL.isNotBlank())
     private var started = false
     private var rewarded: RewardedAd? = null
     private var interstitial: InterstitialAd? = null
 
     var rewardedReady by mutableStateOf(false)
         private set
-    val hasRewarded = BuildConfig.ADS_REWARDED.isNotBlank()
+    val hasRewarded = !paused && BuildConfig.ADS_REWARDED.isNotBlank()
     private var loadingRewarded = false
     private var loadingInterstitial = false
     private val handler = Handler(Looper.getMainLooper())

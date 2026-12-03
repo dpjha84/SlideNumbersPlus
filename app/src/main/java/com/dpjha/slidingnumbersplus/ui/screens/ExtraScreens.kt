@@ -176,7 +176,7 @@ fun ThemesScreen(vm: AppViewModel) {
 
 /** [watchAd] is null when rewarded ads are not available. */
 @Composable
-fun ShopScreen(vm: AppViewModel, watchAd: (() -> Unit)?) {
+fun ShopScreen(vm: AppViewModel, watchAd: (() -> Unit)?, free: Boolean = false) {
     val player = vm.player
     Page(vm, "Shop", "Spend coins on boosters") {
         for (item in Item.values()) {
@@ -201,9 +201,9 @@ fun ShopScreen(vm: AppViewModel, watchAd: (() -> Unit)?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Title("Free coins", 18)
-                        Small("Watch a short ad for ${Rules.AD_COINS} coins")
+                        Small(if (free) "A gift from us: ${Rules.AD_COINS} coins" else "Watch a short ad for ${Rules.AD_COINS} coins")
                     }
-                    Pill("Watch", onClick = watchAd)
+                    Pill(if (free) "Claim" else "Watch", onClick = watchAd)
                 }
             }
         }
