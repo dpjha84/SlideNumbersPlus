@@ -1,0 +1,44 @@
+name: Sync main and v3-rewrite
+
+# Keeps main and v3-rewrite on the same commit. A push to either branch
+# fast-forwards the other one. If they have diverged, the job fails and
+# says so instead of overwriting anything.
+on:
+  push:
+    branches: [main, v3-rewrite]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-branches
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fast-forward the other branch
+        run: |
+          set -euo pipefail
+          src="${GITHUB_REF_NAME}"
+          if [ "$src" = "main" ]; then dst="v3-rewrite"; else dst="main"; fi
+          sha="$(git rev-parse "origin/$src")"
+          dst_sha="$(git rev-parse "origin/$dst")"
+          if [ "$sha" = "$dst_sha" ]; then
+            echo "$dst already at $sha"
+            exit 0
+          fi
+          if git merge-base --is-ancestor "$dst_sha" "$sha"; then
+            git push origin "$sha:refs/heads/$dst"
+            echo "Fast-forwarded $dst to $sha"
+          elif git merge-base --is-ancestor "$sha" "$dst_sha"; then
+            echo "$dst is already ahead of $src; nothing to do"
+          else
+            echo "::error::$src and $dst have diverged; merge them by hand"
+            exit 1
+          fi

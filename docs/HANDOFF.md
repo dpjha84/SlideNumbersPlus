@@ -5,7 +5,7 @@ Name (chosen by DP, replaces "Sliding Numbers+"): Play Store title **Sliding Num
 ## Who and what
 - Owner: DP, studio **Pixel Pocket** (Instagram @pixelpocket.apps).
 - Native Kotlin/Compose rebuild of **Sliding Numbers+**, now Sliding Numbers: City Puzzle (`com.dpjha.slidingnumbersplus`), versionCode 314, upgrading the existing Play listing. It follows his ColorSort game's systems and polish, with sliding-puzzle gameplay.
-- Work is on branch `v3-rewrite`. `main` holds an unrelated old React project.
+- Work is on `main` and `v3-rewrite`, which are kept on the same commit: `.github/workflows/sync-branches.yml` fast-forwards one whenever the other is pushed, and fails if they diverge.
 - There is no Android SDK in the cloud workspace: **CI is the only compiler**. Push, then read the result.
 
 ## Locked design
