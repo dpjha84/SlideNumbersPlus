@@ -77,7 +77,13 @@ object PlayGamesService {
         val client = PlayGames.getGamesSignInClient(activity)
         client.signIn().addOnCompleteListener { task ->
             if (!task.isSuccessful) return@addOnCompleteListener onUnavailable("sign-in failed: ${describe(task.exception)}")
-            if (!task.result.isAuthenticated) return@addOnCompleteListener onUnavailable("not signed in")
+            if (!task.result.isAuthenticated) {
+                // ask for the player so Google tells us why the sign-in was refused
+                PlayGames.getPlayersClient(activity).currentPlayer.addOnCompleteListener { who ->
+                    onUnavailable("not signed in: ${if (who.isSuccessful) "no player" else describe(who.exception)}")
+                }
+                return@addOnCompleteListener
+            }
             // send the latest totals first, so players from before points appear straight away
             submit(activity, player)
             unlockEarned(activity, player)
