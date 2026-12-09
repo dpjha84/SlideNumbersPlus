@@ -64,3 +64,16 @@ Failed full-screen ad loads are retried three times (30 s, 60 s, 120 s). The AdM
 ## Rankings and Settings
 
 Players never see the words "Play Games". Home has a **Rankings** button: a page with the Total and Daily point leaderboards (each opens its own board) and an Achievements card. **Settings** (a link under the home buttons) holds sound, share, rate, follow, ad privacy choices and the about text. The 13 achievements in `Rules.achievements` are mirrored to Play Games once their ids are filled in `play_games_ids.xml`, in the same order as the file. The sign-in error text in brackets is kept on purpose while sign-in is being tested.
+
+## Session state, 9 Dec 2026 (for Claude Code)
+Build: versionCode 316 on branch v3-rewrite, CI green, signed with the upload key (SHA1 67:84:3A:C2:34:67:93:C6:67:FF:82:14:E5:DD:2B:7B:A9:7F:50:87). GitHub Actions is the only compiler; check runs with `gh api repos/dpjha84/SlideNumbersPlus/actions/runs?head_sha=<sha>`.
+
+Play Games sign-in ("not signed in") was fixed on the Google side, not in code. Play lists two app signing keys for this app; only the newer (SHA-1 8B:7A:34:93:7B:66:08:3C:54:FD:20:65:34:62:55:44:78:44:F1:AC) was registered. A second Android OAuth client for the previous key (SHA-1 0E:58:F9:BA:89:27:C8:D8:60:13:16:B5:E9:3C:B2:E5:5F:0B:6D:C9) was created in Google Cloud project 835736831035 and added as a second Play Games credential, then published. Leaderboards now work for DP.
+
+Achievements: 13 created and published in Play Console (920 of 2000 points) via bulk import; zip and CSVs are built from docs/store/achievements/ (docs/store/achievements.zip). IDs are wired in app/src/main/res/values/play_games_ids.xml. Achievements can take a few hours to show for players. Still to confirm on a device: Rankings → Achievements after installing 316.
+
+Ads: AdMob is suspended (invalid traffic). In-app ads are paused until 5 Jan 2027 UTC (AdsPause.UNTIL_MS in services/Ads.kt), rewards are free meanwhile. DP agreed to a menu-only banner after ads resume; not built yet, build it in a separate release after 5 Jan 2027.
+
+Google Ads (user acquisition, separate from AdMob): campaign "Sliding Numbers | Android | India | Installs", id 24620507479, account PixelPocket (108-592-8407), INR 25/day, India, English and Hindi, maximise installs, no target CPI. Published 9 Dec. Image assets in docs/store/ads/. WatchPilot campaign in the same account is disapproved; Cloneout and ColorSort are ended. Scheduled tasks: a one-off check ~3h after launch, and a daily check at 11:17 IST (trigger trig_01NFGJB6ZpQH8uB6AaZasGeB) that reports and fixes ad issues; it never raises the budget above INR 25.
+
+Open items: verify 316 achievements on device; menu-only banner after 5 Jan 2027; optional Instagram post for Rankings; review Google Ads results after a few days.
