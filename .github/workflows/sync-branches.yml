@@ -1,18 +1,13 @@
-name: Sync main and v3-rewrite
+name: Sync main to v3-rewrite
 
-# Keeps main and v3-rewrite on the same commit. A push to either branch
-# fast-forwards the other one. If they have diverged, the job fails and
-# says so instead of overwriting anything.
+# Manual only: run it from the Actions tab ("Run workflow") when main should
+# catch up with v3-rewrite. It fast-forwards main to v3-rewrite. If main has
+# commits v3-rewrite lacks, it fails and changes nothing.
 on:
-  push:
-    branches: [main, v3-rewrite]
+  workflow_dispatch:
 
 permissions:
   contents: write
-
-concurrency:
-  group: sync-branches
-  cancel-in-progress: false
 
 jobs:
   sync:
@@ -22,23 +17,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fast-forward the other branch
+      - name: Fast-forward main to v3-rewrite
         run: |
           set -euo pipefail
-          src="${GITHUB_REF_NAME}"
-          if [ "$src" = "main" ]; then dst="v3-rewrite"; else dst="main"; fi
-          sha="$(git rev-parse "origin/$src")"
-          dst_sha="$(git rev-parse "origin/$dst")"
-          if [ "$sha" = "$dst_sha" ]; then
-            echo "$dst already at $sha"
+          sha="$(git rev-parse origin/v3-rewrite)"
+          main_sha="$(git rev-parse origin/main)"
+          if [ "$sha" = "$main_sha" ]; then
+            echo "main already at $sha"
             exit 0
           fi
-          if git merge-base --is-ancestor "$dst_sha" "$sha"; then
-            git push origin "$sha:refs/heads/$dst"
-            echo "Fast-forwarded $dst to $sha"
-          elif git merge-base --is-ancestor "$sha" "$dst_sha"; then
-            echo "$dst is already ahead of $src; nothing to do"
+          if git merge-base --is-ancestor "$main_sha" "$sha"; then
+            git push origin "$sha:refs/heads/main"
+            echo "Fast-forwarded main to $sha"
           else
-            echo "::error::$src and $dst have diverged; merge them by hand"
+            echo "::error::main has commits that v3-rewrite lacks; merge them by hand"
             exit 1
           fi
