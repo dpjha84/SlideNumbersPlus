@@ -72,8 +72,10 @@ Play Games sign-in ("not signed in") was fixed on the Google side, not in code. 
 
 Achievements: 13 created and published in Play Console (920 of 2000 points) via bulk import; zip and CSVs are built from docs/store/achievements/ (docs/store/achievements.zip). IDs are wired in app/src/main/res/values/play_games_ids.xml. Achievements can take a few hours to show for players. Still to confirm on a device: Rankings → Achievements after installing 316.
 
-Ads: AdMob is suspended (invalid traffic). In-app ads are paused until 5 Jan 2027 UTC (AdsPause.UNTIL_MS in services/Ads.kt), rewards are free meanwhile. DP agreed to a menu-only banner after ads resume; not built yet, build it in a separate release after 5 Jan 2027.
+Ads: AdMob is suspended (invalid traffic). In-app ads are paused until 5 Jan 2027 UTC (AdsPause.UNTIL_MS in services/Ads.kt), rewards are free meanwhile. The menu-only banner DP agreed to is built in 3.1.0 (versionCode 317): when ads return the banner shows on every screen except the puzzle screen (MainActivity, `screen != Screen.GAME`). Between-level and rewarded ads are unchanged.
+
+3.1.0 also lowers the home-screen animation cost: the backdrop clock sleeps between updates and runs at about 15 fps (25 for rain) instead of 30 (`sceneStep` in ui/art/Backdrop.kt). Still to judge on a real phone.
 
 Google Ads (user acquisition, separate from AdMob): campaign "Sliding Numbers | Android | India | Installs", id 24620507479, account PixelPocket (108-592-8407), INR 25/day, India, English and Hindi, maximise installs, no target CPI. Published 9 Dec. Image assets in docs/store/ads/. WatchPilot campaign in the same account is disapproved; Cloneout and ColorSort are ended. Scheduled tasks: a one-off check ~3h after launch, and a daily check at 11:17 IST (trigger trig_01NFGJB6ZpQH8uB6AaZasGeB) that reports and fixes ad issues; it never raises the budget above INR 25.
 
-Open items: verify 316 achievements on device; menu-only banner after 5 Jan 2027; optional Instagram post for Rankings; review Google Ads results after a few days.
+Open items: verify 316 achievements on device; check 3.1.0 home-screen smoothness on a phone; optional Instagram post for Rankings; review Google Ads results after a few days.

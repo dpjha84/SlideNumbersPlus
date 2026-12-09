@@ -191,9 +191,9 @@ class MainActivity : ComponentActivity() {
                 Message()
                 if (won && !calm) Celebration(vm.audio)
             }
-            // space above keeps taps on the boosters away from the ad
-            // no ad is loaded while the splash screen is drawn over it
-            if (ads.hasBanner) {
+            // Banner on menus only: never on the puzzle screen, so a tap meant for the board or
+            // the boosters cannot land on an ad. No ad is loaded while the splash screen covers it.
+            if (ads.hasBanner && screen != Screen.GAME) {
                 // a solid band with a divider keeps the ad visibly apart from the game
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Cream.copy(alpha = 0.18f)))
                 BannerAd(ads.ready && !splash, Modifier.background(Ink).padding(top = 12.dp))
