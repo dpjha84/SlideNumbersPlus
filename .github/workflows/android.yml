@@ -33,6 +33,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Firebase config is kept out of git. Without the secret the app builds with Firebase off.
+      - name: Write google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "::notice title=Firebase::google-services.json written from secret"
+          else
+            echo "::warning title=Firebase is OFF::Add the GOOGLE_SERVICES_JSON secret to build with Firebase."
+          fi
+
       - name: Run unit tests and assemble debug APKs
         run: ./gradlew testDebugUnitTest assembleDebug
 
