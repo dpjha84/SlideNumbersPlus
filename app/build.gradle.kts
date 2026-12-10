@@ -6,9 +6,13 @@ plugins {
 
 // Firebase (Crashlytics and Analytics) switches on only when app/google-services.json is present,
 // so a checkout without it still builds; the app then simply never starts Firebase.
+// Only the release app is registered in Firebase, so debug builds (".debug" id) skip it and never start Firebase.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
+    tasks.configureEach {
+        if (name == "processDebugGoogleServices") enabled = false
+    }
 }
 
 val releaseStoreFile = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull

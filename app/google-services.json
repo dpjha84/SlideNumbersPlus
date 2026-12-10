@@ -33,35 +33,6 @@
           ]
         }
       }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:282538555491:android:ef479a9ca4d3c632f9e056",
-        "android_client_info": {
-          "package_name": "com.dpjha.slidingnumbersplus.debug"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "282538555491-r85bhmod6aeprd6ksr3jsa7q6i6ic8mf.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyAOhLPbpZsfnYqEZpp3wxHhIpNVpqFaf54"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "282538555491-r85bhmod6aeprd6ksr3jsa7q6i6ic8mf.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
     }
   ],
   "configuration_version": "1"
