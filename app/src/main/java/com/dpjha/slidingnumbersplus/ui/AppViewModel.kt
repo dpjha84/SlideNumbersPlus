@@ -21,6 +21,7 @@ import com.dpjha.slidingnumbersplus.game.Session
 import com.dpjha.slidingnumbersplus.game.Solver
 import com.dpjha.slidingnumbersplus.game.Weather
 import com.dpjha.slidingnumbersplus.game.WinResult
+import com.dpjha.slidingnumbersplus.services.Telemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,6 +131,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun deal(next: Attempt) {
+        if (next.daily) Telemetry.dailyStart() else Telemetry.levelStart(next.spec.level, next.spec.city)
+        Telemetry.onBoard(next.spec.level, next.daily)
         attempt = next
         lastHint = null
         winShown = false
@@ -178,6 +181,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         update(won.player)
         result = won
+        val s = a.session
+        if (a.daily) Telemetry.dailyEnd(won.stars, s.moves, won.player.streak)
+        else Telemetry.levelEnd(a.spec.level, won.stars, s.moves, s.assisted)
     }
 
     fun undo() {
@@ -193,6 +199,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (a.session.undo().isEmpty()) return
         update(player.copy(undos = player.undos - 1))
+        Telemetry.boosterUsed("undo", a.spec.level)
         audio.play(Sfx.SLIDE)
         changed(a)
     }
@@ -218,6 +225,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (cell == null || attempt !== a || !engine.tiles().contentEquals(tiles)) return@launch
             a.session.markAssisted()
             update(player.copy(hints = player.hints - 1, stats = player.stats.copy(hintsUsed = player.stats.hintsUsed + 1)))
+            Telemetry.boosterUsed("hint", a.spec.level)
             val tile = engine.tileAt(cell)
             lastHint = tiles.toList() to tile
             show(tile)
@@ -238,6 +246,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         click()
         a.session.grantFreeMoves(Rules.FREE_MOVES_PER_PACK)
         update(player.copy(frees = player.frees - 1))
+        Telemetry.boosterUsed("free_moves", a.spec.level)
         message = "Your next ${Rules.FREE_MOVES_PER_PACK} moves don't count"
         changed(a)
     }
@@ -262,6 +271,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         audio.play(Sfx.COIN)
         update(next)
+        Telemetry.purchase(item.name.lowercase(), item.coins)
     }
 
     fun chooseSkin(id: String) {
