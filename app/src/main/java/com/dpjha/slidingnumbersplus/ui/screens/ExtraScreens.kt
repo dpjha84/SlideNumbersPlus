@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 @Composable
 private fun Page(vm: AppViewModel, title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(title, subtitle, vm::goHome)
+        ScreenHeader(title, subtitle, vm::back)
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             Chip(Token.COIN, count(vm.player.coins))
             Chip(Token.GEM, count(vm.player.gems))
@@ -196,6 +196,15 @@ fun ShopScreen(vm: AppViewModel, watchAd: (() -> Unit)?, free: Boolean = false) 
                 }
             }
         }
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Title("Tile themes", 18)
+                    Small("Glass, neon, wood, marble and more")
+                }
+                Pill("Browse") { vm.open(Screen.THEMES) }
+            }
+        }
         if (watchAd != null) {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,6 +309,19 @@ fun RankingsScreen(vm: AppViewModel, actions: HomeActions) {
 fun SettingsScreen(vm: AppViewModel, actions: HomeActions) {
     val player = vm.player
     Page(vm, "Settings", "Sound, privacy and more") {
+        Card {
+            Title("Your journey", 18)
+            for ((label, button, target) in listOf(
+                Triple("Cities you have stamped", "Passport", Screen.PASSPORT),
+                Triple("Solves, stars and streaks", "Stats", Screen.STATS),
+                Triple("Change how tiles look", "Themes", Screen.THEMES),
+            )) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = 14.sp)
+                    Pill(button) { vm.open(target) }
+                }
+            }
+        }
         Card {
             Title("Sound", 18)
             for ((label, on, toggle) in listOf(

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -116,8 +117,7 @@ fun HomeScreen(vm: AppViewModel, calm: Boolean, actions: HomeActions) {
                 Chip(Token.GEM, count(player.gems))
                 Chip(Token.STAR, count(player.totalStars))
                 Spacer(Modifier.weight(1f))
-                RoundButton(if (player.musicOn) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, "Music on or off", dim = !player.musicOn, onClick = vm::toggleMusic)
-                RoundButton(if (player.soundOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, "Sound effects on or off", dim = !player.soundOn, onClick = vm::toggleSound)
+                RoundButton(Icons.Rounded.Settings, "Settings") { vm.open(Screen.SETTINGS) }
             }
             Logo(Modifier.fillMaxWidth().height(if (short) 104.dp else 140.dp))
             // lets the city show between the title and the controls
@@ -132,27 +132,15 @@ fun HomeScreen(vm: AppViewModel, calm: Boolean, actions: HomeActions) {
                 Modifier.padding(top = 8.dp), calm,
             ) { vm.play() }
             DailyCard(vm, Modifier.padding(top = 15.dp))
+            // Four main destinations only. Themes, passport, stats, sound and sharing live in Settings and Shop.
             val claimable = Rules.claimable(player).size
-            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NavButton(Icons.Rounded.GridView, "All levels", Gold) { vm.open(Screen.LEVELS) }
-                    NavButton(Icons.Rounded.CardGiftcard, "Rewards", Violet, claimable) { vm.open(Screen.REWARDS) }
-                    NavButton(Icons.Rounded.Palette, "Themes", Color(0xFFFF9AD0)) { vm.open(Screen.THEMES) }
-                    NavButton(Icons.Rounded.ShoppingBag, "Shop", Teal) { vm.open(Screen.SHOP) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NavButton(Icons.Rounded.MenuBook, "Passport", Coral) { vm.open(Screen.PASSPORT) }
-                    NavButton(Icons.Rounded.BarChart, "Stats", Violet) { vm.open(Screen.STATS) }
-                    NavButton(Icons.Rounded.Share, "Share", Color(0xFF6CC6FF)) { vm.click(); actions.share() }
-                    NavButton(Icons.Rounded.EmojiEvents, "Rankings", Color(0xFF43E6A0)) { vm.open(Screen.RANKINGS) }
-                }
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NavButton(Icons.Rounded.GridView, "Levels", Gold) { vm.open(Screen.LEVELS) }
+                NavButton(Icons.Rounded.CardGiftcard, "Rewards", Violet, claimable) { vm.open(Screen.REWARDS) }
+                NavButton(Icons.Rounded.ShoppingBag, "Shop", Teal) { vm.open(Screen.SHOP) }
+                NavButton(Icons.Rounded.EmojiEvents, "Rankings", Color(0xFF43E6A0)) { vm.open(Screen.RANKINGS) }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                TextLink("Follow us") { actions.follow() }
-                TextLink("Rate us") { actions.rate() }
-                TextLink("Settings") { vm.open(Screen.SETTINGS) }
-            }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

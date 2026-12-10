@@ -85,10 +85,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun click() = audio.play(Sfx.CLICK)
 
+    /** Settings or Shop, when the page on screen was opened from one of them; back returns there. */
+    private var parent: Screen? = null
+
     fun open(target: Screen) {
         click()
+        val sub = target == Screen.PASSPORT || target == Screen.STATS || target == Screen.THEMES
+        parent = if (sub && (screen == Screen.SETTINGS || screen == Screen.SHOP)) screen else null
         screen = target
         applyScene()
+    }
+
+    /** The back arrow and the system back: one level up, or home. */
+    fun back() {
+        val up = parent
+        if (up != null && screen != Screen.GAME) {
+            parent = null
+            click()
+            screen = up
+            applyScene()
+        } else {
+            goHome()
+        }
     }
 
     fun goHome() {
