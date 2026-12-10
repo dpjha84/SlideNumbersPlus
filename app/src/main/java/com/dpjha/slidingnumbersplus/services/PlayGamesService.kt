@@ -127,7 +127,10 @@ object PlayGamesService {
                 val out = current().encode().entries.joinToString("\n") { "${it.key}=${it.value}" }
                 snapshot.snapshotContents.writeBytes(out.toByteArray(Charsets.UTF_8))
                 client.commitAndClose(snapshot, SnapshotMetadataChange.EMPTY_CHANGE)
-            }.onFailure { client.discardAndClose(snapshot) }
-        }
+            }.onFailure {
+                Telemetry.problem("cloud save read/write failed", it)
+                client.discardAndClose(snapshot)
+            }
+        }.addOnFailureListener { Telemetry.problem("cloud save could not open (is Saved games on in Play Console?)", it) }
     }
 }

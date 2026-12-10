@@ -25,6 +25,12 @@ object Telemetry {
         analytics?.logEvent(name, Bundle().apply(params))
     }
 
+    /** A failure worth knowing about that did not crash the app; shows in Crashlytics as non-fatal. */
+    fun problem(what: String, error: Throwable) {
+        crashlytics?.log(what)
+        crashlytics?.recordException(error)
+    }
+
     /** Crash reports then say which board the player was on. */
     fun onBoard(level: Int, daily: Boolean) {
         crashlytics?.setCustomKey("level", level)
