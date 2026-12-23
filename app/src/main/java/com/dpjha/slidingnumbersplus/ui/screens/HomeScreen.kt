@@ -103,6 +103,8 @@ class HomeActions(
     val openBoard: ((Board) -> Unit)?,
     /** Null where no ad privacy choice is needed. */
     val adPrivacy: (() -> Unit)?,
+    val reminderOn: Boolean,
+    val toggleReminder: () -> Unit,
 )
 
 @Composable

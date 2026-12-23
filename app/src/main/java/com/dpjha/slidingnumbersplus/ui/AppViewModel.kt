@@ -161,6 +161,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         deal(Attempt(spec, Session.start(spec), true, ++deals))
     }
 
+    /** From the reminder: straight to today's puzzle, unless it is solved or already on the board. */
+    fun openDaily() {
+        val a = attempt
+        if (screen == Screen.GAME && a != null && a.daily && result == null) return
+        if (Rules.dailyDone(player, today())) goHome() else playDaily()
+    }
+
     private fun deal(next: Attempt) {
         if (next.daily) Telemetry.dailyStart() else Telemetry.levelStart(next.spec.level, next.spec.city, next.session.moves > 0)
         if (next.session.moves == 0 && Guide.leads(player, next.spec.level, next.daily)) Telemetry.guideStart()

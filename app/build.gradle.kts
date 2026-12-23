@@ -36,7 +36,7 @@ android {
         applicationId = "com.dpjha.slidingnumbersplus"
         minSdk = 23
         targetSdk = 36
-        versionCode = 318
+        versionCode = 319
         versionName = "3.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -116,6 +116,8 @@ dependencies {
 
     // reads progress saved by the 2.x build
     implementation("androidx.datastore:datastore-preferences:1.1.7")
+    // schedules the daily puzzle reminder
+    implementation("androidx.work:work-runtime:2.9.1")
     implementation("com.google.android.gms:play-services-games-v2:20.1.2")
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.google.android.ump:user-messaging-platform:3.1.0")

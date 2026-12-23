@@ -7,13 +7,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.ActivityNotFoundException
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import com.dpjha.slidingnumbersplus.game.ReminderPlan
+import com.dpjha.slidingnumbersplus.services.Reminder
+import com.dpjha.slidingnumbersplus.ui.screens.ReminderOffer
 import androidx.core.view.WindowCompat
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
@@ -79,6 +85,12 @@ class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     private lateinit var ads: Ads
 
+    private var reminderOn by mutableStateOf(false)
+    private var offeringReminder by mutableStateOf(false)
+    /** Where the reminder was asked for: offer or settings. */
+    private var reminderSource = "settings"
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { reminderAnswered() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Draw behind the system bars. The theme makes the bars transparent with light icons, so no
@@ -88,6 +100,7 @@ class MainActivity : ComponentActivity() {
         ads.start()
         val calm = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         val coldStart = savedInstanceState == null
+        if (coldStart) openFromReminder(intent)
         setContent {
             SlidingNumbersTheme {
                 var splash by remember { mutableStateOf(coldStart) }
@@ -99,13 +112,52 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFromReminder(intent)
+    }
+
+    private fun openFromReminder(from: Intent) {
+        // Android hands the same intent back when the game is reopened from the recent apps list
+        val again = from.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (again || !from.getBooleanExtra(Reminder.EXTRA_DAILY, false)) return
+        Telemetry.reminderOpened()
+        vm.openDaily()
+    }
+
+    private fun turnReminderOn(source: String) {
+        reminderSource = source
+        if (Build.VERSION.SDK_INT >= 33 && !Reminder.allowed(this)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else reminderAnswered()
+    }
+
+    /** The player wants the reminder, and Android has had its say. */
+    private fun reminderAnswered() {
+        val allowed = Reminder.allowed(this)
+        Reminder.set(this, allowed)
+        reminderOn = allowed
+        Telemetry.reminderChoice(if (allowed) "yes" else "blocked", reminderSource)
+        vm.message = if (allowed) "Reminder on, around 7 in the evening" else "Allow notifications for this game in your phone's settings"
+        if (reminderSource == "offer") continueAfterWin()
+    }
+
+    private fun turnReminderOff(source: String) {
+        Reminder.set(this, false)
+        reminderOn = false
+        Telemetry.reminderChoice("no", source)
+        if (source == "offer") continueAfterWin() else vm.message = "Reminder off"
+    }
+
     override fun onResume() {
         super.onResume()
+        Reminder.gameOpened(this)
+        reminderOn = Reminder.on(this)
         vm.audio.resume()
         PlayGamesService.sync(this, { vm.player }, vm::mergeCloud)
     }
 
     override fun onPause() {
+        Reminder.appOpen = false
         vm.audio.pause()
         super.onPause()
     }
@@ -147,6 +199,7 @@ class MainActivity : ComponentActivity() {
             // ask for a rating once, after a good moment well into the game
             if (result.stars == 3 && result.player.reached >= 9 && !result.player.reviewAsked) {
                 delay(4_000)
+                if (offeringReminder) return@LaunchedEffect // one question at a time; the rating can wait
                 vm.markReviewAsked()
                 askForReview(this@MainActivity)
             }
@@ -203,6 +256,16 @@ class MainActivity : ComponentActivity() {
                 BannerAd(ads.ready && !splash, Modifier.background(Ink).padding(top = 12.dp))
             }
             }
+            if (offeringReminder) ReminderOffer(
+                yes = {
+                    offeringReminder = false
+                    turnReminderOn("offer")
+                },
+                no = {
+                    offeringReminder = false
+                    turnReminderOff("offer")
+                },
+            )
         }
     }
 
@@ -234,8 +297,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A short ad now and then between levels, never in the first city. */
     private fun nextLevel() {
+        val a = vm.attempt
+        if (a != null && ReminderPlan.offers(Reminder.asked(this), a.spec.level, a.daily)) offeringReminder = true else continueAfterWin()
+    }
+
+    /** A short ad now and then between levels, never in the first city. */
+    private fun continueAfterWin() {
         val wins = vm.player.stats.wins
         if (vm.attempt?.daily != true && vm.player.reached > 6 && wins % 4 == 0) ads.showInterstitial { vm.next() } else vm.next()
     }
@@ -264,6 +332,8 @@ class MainActivity : ComponentActivity() {
             null
         },
         adPrivacy = if (ads.privacyChoicesNeeded) ({ ads.showPrivacyChoices() }) else null,
+        reminderOn = reminderOn,
+        toggleReminder = { if (reminderOn) turnReminderOff("settings") else turnReminderOn("settings") },
     )
 
     private fun storeLink() = "https://play.google.com/store/apps/details?id=com.dpjha.slidingnumbersplus"

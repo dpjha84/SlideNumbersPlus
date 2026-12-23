@@ -136,6 +136,17 @@ object Telemetry {
 
     fun themeSelected(id: String) = log("theme_selected") { putString("theme", id) }
 
+    /** [answer] is yes, no or blocked (Android refused); [source] is offer or settings. */
+    fun reminderChoice(answer: String, source: String) = log("reminder_choice") {
+        putString("answer", answer)
+        putString("source", source)
+    }
+
+    /** [inRow] counts reminders since the game was last opened. */
+    fun reminderSent(inRow: Int) = log("reminder_sent") { putLong("in_row", inRow.toLong()) }
+
+    fun reminderOpened() = log("reminder_opened")
+
     /** A tap on share, rate or follow; what happens outside the app is not known. */
     fun tapped(what: String) = log("promo_tap") { putString("target", what) }
 }

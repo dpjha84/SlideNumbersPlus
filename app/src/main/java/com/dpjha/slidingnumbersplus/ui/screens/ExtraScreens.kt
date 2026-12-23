@@ -344,6 +344,17 @@ fun SettingsScreen(vm: AppViewModel, actions: HomeActions) {
             }
         }
         Card {
+            Title("Reminder", 18)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Daily puzzle", fontSize = 14.sp)
+                    Small("Around 7 in the evening, if you have not solved it yet")
+                }
+                val on = actions.reminderOn
+                Pill(if (on) "On" else "Off", if (on) Teal else Color.White.copy(alpha = 0.2f), if (on) Color(0xFF05332D) else Cream) { actions.toggleReminder() }
+            }
+        }
+        Card {
             Title("Spread the word", 18)
             for ((label, button, action) in listOf(
                 Triple("Tell a friend", "Share", actions.share),
