@@ -1,0 +1,173 @@
+# Same workflow in all of DP's app repos: every push to any branch builds a debug APK, a signed
+# release AAB for Play and a signed release APK. Only the app-specific steps differ.
+# After a version goes live on Play, run "Publish GitHub release" (release.yml) with this run's ID.
+name: Build
+run-name: ${{ inputs.title }}
+
+on:
+  push:
+    branches: ["**"]
+  pull_request: # forks only; branches in this repo are already built on push
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Run title (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: APK and AAB
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      # Firebase config from the GOOGLE_SERVICES_JSON secret (raw JSON or base64).
+      - name: Write google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON secret is empty, building without Firebase config."
+            exit 0
+          fi
+          if printf '%s' "$GOOGLE_SERVICES_JSON" | head -c1 | grep -q '{'; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
+          fi
+          python3 -c "import json; json.load(open('app/google-services.json')); print('google-services.json OK')"
+
+      # The upload key.
+      - name: Restore signing key
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Check signing key
+        if: env.KEYSTORE_B64 == '' && github.event_name != 'pull_request'
+        run: |
+          echo "::error::The ANDROID_KEYSTORE_BASE64 secret is missing, so there is no signed AAB for Play."
+          exit 1
+
+      - run: chmod +x gradlew
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Build release AAB (for Play)
+        if: env.KEYSTORE_B64 != ''
+        run: ./gradlew bundleRelease --stacktrace
+
+      # Only installable when signed, so it needs the upload key.
+      - name: Build release APK
+        if: env.KEYSTORE_B64 != ''
+        run: ./gradlew assembleRelease --stacktrace
+
+      # Files are named App-versionName-versionCode-type, the same way in every app.
+      - name: Collect outputs
+        run: |
+          gradle_file=$(ls app/build.gradle.kts app/build.gradle 2>/dev/null | head -1)
+          name=$(grep -oP 'versionName\s*=?\s*"\K[^"]+' "$gradle_file" | head -1)
+          code=$(grep -oP 'versionCode\s*=?\s*\K[0-9]+' "$gradle_file" | head -1 || true)
+          base="SlidingNumbers-$name-${code:-$GITHUB_RUN_NUMBER}"
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          out=app/build/outputs
+          mkdir -p dist
+          cp $out/apk/debug/*.apk "dist/$base-debug.apk"
+          if ls $out/bundle/release/*.aab >/dev/null 2>&1; then cp $out/bundle/release/*.aab "dist/$base-release.aab"; fi
+          if [ -n "$KEYSTORE_B64" ]; then cp $out/apk/release/*.apk "dist/$base-release.apk"; fi
+          {
+            echo "### $base"
+            ls -l dist | awk 'NR>1 {print "- " $9 " (" int($5/1024) " KB)"}'
+            if [ -f "dist/$base-release.aab" ]; then
+              # Compare SHA1 with "Upload key certificate" under App integrity in Play Console.
+              keytool -printcert -jarfile "dist/$base-release.aab" | grep -E "SHA1:|Not a signed" | sed 's/^\s*/- AAB signer /'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ env.BASE }}-debug-apk
+          path: dist/*-debug.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ env.BASE }}-release-aab
+          path: dist/*-release.aab
+          if-no-files-found: ${{ env.KEYSTORE_B64 != '' && 'error' || 'warn' }}
+          retention-days: 90
+      - uses: actions/upload-artifact@v6
+        if: env.KEYSTORE_B64 != ''
+        with:
+          name: ${{ env.BASE }}-release-apk
+          path: dist/*-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+  tests:
+    name: Tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
+  # one fixed link that downloads the newest debug APK on a phone, without signing in or unzipping
+  test-build:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v3-rewrite'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: "*-debug-apk"
+          merge-multiple: true
+          path: apk
+      - name: Replace the APK on the test-build prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp apk/*.apk SlidingNumbers-test.apk
+          notes="Debug build of commit $GITHUB_SHA. Test ads only. Not for release."
+          if gh release view test-build --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload test-build SlidingNumbers-test.apk --clobber --repo "$REPO"
+            gh release edit test-build --notes "$notes" --repo "$REPO"
+          else
+            gh release create test-build SlidingNumbers-test.apk --prerelease --target "$GITHUB_SHA" --title "Test build" --notes "$notes" --repo "$REPO"
+          fi

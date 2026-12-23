@@ -5,7 +5,8 @@ Name (chosen by DP, replaces "Sliding Numbers+"): Play Store title **Sliding Num
 ## Who and what
 - Owner: DP, studio **Pixel Pocket** (Instagram @pixelpocket.apps).
 - Native Kotlin/Compose rebuild of **Sliding Numbers+**, now Sliding Numbers: City Puzzle (`com.dpjha.slidingnumbersplus`), versionCode 314, upgrading the existing Play listing. It follows his ColorSort game's systems and polish, with sliding-puzzle gameplay.
-- Work is on `v3-rewrite` (or a feature branch). `main` is only updated on purpose: DP sometimes needs it untouched while a feature is in progress. To bring it up to date, run the manual **Sync main to v3-rewrite** workflow (`.github/workflows/sync-branches.yml`); it only fast-forwards. Never push to `main` automatically.
+- `main` is the latest released code (DP's rule since 23 Dec 2026, for all his apps). Start a feature branch from `main`, and bring it back into `main` on DP's say-so. `v3-rewrite` and the **Sync main to v3-rewrite** workflow are no longer used.
+- Once a version is live on Play, run **Publish GitHub release** (`release.yml`) with the ID of the CI run whose AAB was uploaded: it tags that commit and attaches those exact files.
 - There is no Android SDK in the cloud workspace: **CI is the only compiler**. Push, then read the result.
 
 ## Locked design
@@ -30,7 +31,7 @@ DP approved the web preview and asked for the full build. The reference is `docs
 `ui/art/Landmarks.kt` serves cities 8 to 21 and is a **simple first draft**. They also share three music tracks with the first seven. The daily puzzle only uses the first seven cities for that reason.
 
 ## Checking changes
-- `Android CI`: unit tests, debug APK, release bundle.
+- `Build` (`.github/workflows/build.yml`, every push): unit tests, debug APK, signed release AAB and APK.
 - `Emulator screenshots` (`tools/ci_screens.py`): plays level 1 to the win card, resumes a saved board, visits later skies, and checks that both older save formats keep the player's level. It runs when that script or its workflow changes. Thumbnails are printed into the log as base64 (`IMG <path> <data>`).
 - Debug builds use the id `com.dpjha.slidingnumbersplus.debug`, so they install beside the Play version.
 
