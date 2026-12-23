@@ -50,6 +50,32 @@ def report_hangs():
     print(trace[main_at:main_at + 3500], flush=True)
 
 
+def report_stall(name, seconds):
+    """Records what the app is doing when a launch is slow: system load, process state and thread stacks."""
+    pid = adb("shell", "pidof", PACKAGE, check=False).strip()
+    print(f"{name}: no save after {seconds} s, pid {pid or 'NONE'}, load",
+          adb("shell", "cat", "/proc/loadavg", check=False).strip(), flush=True)
+    parts = [("memory", ["cat", "/proc/meminfo"]), ("top", ["top", "-b", "-n1", "-m", "15"]),
+             ("process record", ["dumpsys", "activity", "processes", PACKAGE])]
+    if pid:
+        # the CI image allows root, which is what lets us read our own stacks without waiting for an ANR
+        parts += [("state", ["su", "0", "cat", f"/proc/{pid}/wchan", f"/proc/{pid}/stat"]),
+                  ("stacks", ["su", "0", "debuggerd", "-j", pid])]
+    text = ""
+    for title, command in parts:
+        try:
+            result = subprocess.run(["adb", "shell", *command], capture_output=True, timeout=30)
+            found = (result.stdout + result.stderr).decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            found = "timed out"
+        text += f"===== {title}\n{found}\n"
+        if title == "stacks":
+            print("main thread:", found[max(found.find('"main"'), 0):][:3500], flush=True)
+    text += "===== logcat\n" + adb("logcat", "-d", check=False)
+    with open(f"{OUT}/{name}-stall-{seconds}s.txt", "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def tap_text(label):
     for node in nodes():
         if node.get("text") == label or node.get("content-desc") == label:
@@ -132,9 +158,12 @@ def check_upgrade(name, path, content, level):
     launch()
     # a cold start after clearing data is slow here: wait for the save, and say how long it took
     saved = ""
+    stalls = [30, 90, 200]
     while time.time() - started < 240 and "<map" not in saved:
         time.sleep(5)
         saved = adb("shell", f"run-as {PACKAGE} cat shared_prefs/snp3.xml", check=False)
+        if "<map" not in saved and stalls and time.time() - started > stalls[0]:
+            report_stall(name, stalls.pop(0))
     print(name, "save written after", int(time.time() - started), "s", flush=True)
     shot(name, 10)
     if f'<string name="level">{level}</string>' not in saved:
