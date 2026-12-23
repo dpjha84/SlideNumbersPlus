@@ -36,8 +36,8 @@ android {
         applicationId = "com.dpjha.slidingnumbersplus"
         minSdk = 23
         targetSdk = 36
-        versionCode = 317
-        versionName = "3.1.0"
+        versionCode = 318
+        versionName = "3.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -81,4 +81,10 @@ Google Ads (user acquisition, separate from AdMob): campaign "Sliding Numbers | 
 
 Firebase (3.1.0, branch release/3.1): Crashlytics and Analytics, app "sliding-numbers" (com.dpjha.slidingnumbersplus) in Firebase project movieverse-dd226. Only the release id is registered; debug builds skip Firebase. google-services.json is not in git: CI writes it from the GOOGLE_SERVICES_JSON secret, and without it the build has Firebase off. Events: level_start/level_end, daily_start/daily_complete, booster_used, spend_virtual_currency (services/Telemetry.kt). Analytics collects no advertising id. Play data safety must list crash logs, diagnostics and app interactions. The Firebase API key was in git history before it was moved out; restrict it to the Android app in Google Cloud and close the GitHub secret alert.
 
+First-launch help and cleaner data (3.1.1, versionCode 318, branch feature/first-launch-guide). Firebase for 10 to 22 Dec: 40 first opens, 31 started a level, 5 finished one.
+- A player with no wins opens straight on level 1 (`Guide.startsOnBoard`); a finger points at each next tile. Levels 1 to 5 now need 2, 4, 6, 10 and 14 moves (`BoardTable`), and carry a line of help.
+- A hinted tile glows until the board changes. In levels 2 to 5 a stuck player (15 s without a move, or over 1.5 times the 3-star target) is offered a free hint.
+- New events: tutorial_begin/tutorial_complete (level 1) and level_quit (level_name, how = home/restart/left_app, moves, placed). Register how, moves, placed and level_name as custom dimensions/metrics in Google Analytics to see them in reports.
+- Test devices send no analytics (`services/TestDevice.kt`): emulators, Test Lab, copies not installed from Play, phones with USB debugging on, and any phone marked by tapping the version line in Settings seven times. The manifest starts analytics off, so not even first_open leaks. Crashlytics stays on.
+
 Open items: verify 316 achievements on device; check 3.1.0 home-screen smoothness on a phone; optional Instagram post for Rankings; review Google Ads results after a few days.

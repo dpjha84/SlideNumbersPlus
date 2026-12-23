@@ -19,6 +19,12 @@ object Telemetry {
         if (FirebaseApp.getApps(context).isEmpty()) return
         analytics = runCatching { FirebaseAnalytics.getInstance(context) }.getOrNull()
         crashlytics = runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
+        applyTestDevice(context)
+    }
+
+    /** The manifest starts analytics switched off, so a test device never sends even its first open. */
+    fun applyTestDevice(context: Context) {
+        analytics?.setAnalyticsCollectionEnabled(TestDevice.reason(context) == null)
     }
 
     private fun log(name: String, params: Bundle.() -> Unit = {}) {
@@ -50,6 +56,23 @@ object Telemetry {
         putLong("stars", stars.toLong())
         putLong("moves", moves.toLong())
         putLong("assisted", if (assisted) 1 else 0)
+    }
+
+    /** Level 1 with the guide pointing at each tile. */
+    fun guideStart() = log(FirebaseAnalytics.Event.TUTORIAL_BEGIN)
+
+    fun guideEnd() = log(FirebaseAnalytics.Event.TUTORIAL_COMPLETE)
+
+    /**
+     * An unfinished board was left. [how] is home, restart or left_app; level 0 is the daily puzzle.
+     * [placed] is how many tiles were already in their final place.
+     */
+    fun levelQuit(level: Int, how: String, moves: Int, placed: Int) = log("level_quit") {
+        putString(FirebaseAnalytics.Param.LEVEL_NAME, if (level == 0) "daily" else "level_$level")
+        putLong(FirebaseAnalytics.Param.LEVEL, level.toLong())
+        putString("how", how)
+        putLong("moves", moves.toLong())
+        putLong("placed", placed.toLong())
     }
 
     fun dailyStart() = log("daily_start")

@@ -22,6 +22,14 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.dpjha.slidingnumbersplus.services.Telemetry
+import com.dpjha.slidingnumbersplus.services.TestDevice
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -360,7 +368,22 @@ fun SettingsScreen(vm: AppViewModel, actions: HomeActions) {
         }
         Card {
             Title("About", 18)
-            Small("Sliding Numbers: City Puzzle, version ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 6.dp))
+            val context = LocalContext.current
+            var taps by remember { mutableIntStateOf(0) }
+            var testing by remember { mutableStateOf(TestDevice.reason(context)) }
+            // seven taps mark this phone as a test device, or clear the mark
+            Small(
+                "Sliding Numbers: City Puzzle, version ${BuildConfig.VERSION_NAME}",
+                Modifier.padding(top = 6.dp).clickable(remember { MutableInteractionSource() }, indication = null) {
+                    if (++taps < 7) return@clickable
+                    taps = 0
+                    TestDevice.mark(context, !TestDevice.marked(context))
+                    Telemetry.applyTestDevice(context)
+                    testing = TestDevice.reason(context)
+                    vm.message = if (testing != null) "Test device: play data is not sent" else "Play data is sent again"
+                },
+            )
+            testing?.let { Small("Test device, play data not sent ($it)", Modifier.padding(top = 2.dp)) }
             Small("Made by Pixel Pocket", Modifier.padding(top = 2.dp))
             Small("Instrument samples: tonejs-instruments, CC BY 3.0", Modifier.padding(top = 2.dp))
         }

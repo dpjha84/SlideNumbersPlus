@@ -1,20 +1,32 @@
 package com.dpjha.slidingnumbersplus.ui.board
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,8 +72,13 @@ private const val SLIDE_NS = 45_000_000L
 
 /** Short-lived effects the screen asks the board to play. Times are in frame nanoseconds. */
 class BoardEffects {
-    var hintTile = 0
+    /** The tile to tap next, or 0. It keeps glowing until the board changes. */
+    var hintTile by mutableIntStateOf(0)
+        private set
+    /** Where the gap was when the hint was given; any move puts it somewhere else. */
+    private var hintGap = -1
     var hintAt = 0L
+        private set
     var bumpTile = 0
     var bumpAt = 0L
     var waveAt = 0L
@@ -74,10 +91,16 @@ class BoardEffects {
         busyUntil = maxOf(busyUntil, now + millis * 1_000_000)
     }
 
-    fun hint(tile: Int) {
-        wake(1_800)
+    fun hint(tile: Int, gap: Int) {
+        wake()
         hintTile = tile
+        hintGap = gap
         hintAt = now
+    }
+
+    /** Call when the board may have changed. */
+    fun dropHintUnless(gap: Int) {
+        if (hintTile != 0 && gap != hintGap) hintTile = 0
     }
 
     fun bump(tile: Int) {
@@ -92,7 +115,7 @@ class BoardEffects {
     }
 
     fun clear() {
-        hintAt = 0
+        hintTile = 0
         bumpAt = 0
         waveAt = 0
     }
@@ -138,6 +161,8 @@ fun PuzzleBoard(
     onPress: (Int) -> Unit,
     onPlaced: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Shows a finger on the hinted tile as well as the glow. */
+    finger: Boolean = false,
 ) {
     val density = LocalDensity.current.density
     val context = LocalContext.current
@@ -173,10 +198,13 @@ fun PuzzleBoard(
     val idleStep = if (!calm && palette.weather != Weather.CLEAR) 48_000_000L else 250_000_000L
     LaunchedEffect(anim, effects, idleStep) {
         while (true) withFrameNanos {
-            if (anim.drag != null || System.nanoTime() < effects.busyUntil || it - frame.longValue >= idleStep) frame.longValue = it
+            if (anim.drag != null || System.nanoTime() < effects.busyUntil || it - frame.longValue >= (if (effects.hintTile != 0 && !calm) 30_000_000L else idleStep)) frame.longValue = it
         }
     }
-    LaunchedEffect(turn, palette.id, skin) { effects.wake() }
+    LaunchedEffect(turn, palette.id, skin) {
+        effects.dropHintUnless(engine.gapIndex())
+        effects.wake()
+    }
     val press by rememberUpdatedState(onPress)
     val placed by rememberUpdatedState(onPlaced)
     val (rim, mid, dark) = frameColors(palette)
@@ -288,10 +316,10 @@ fun PuzzleBoard(
                     val u = (now - effects.bumpAt) / 160e6f
                     if (u in 0f..1f) x += sin(u * PI.toFloat() * 3) * 4 * density * (1 - u)
                 }
-                if (effects.hintTile == v && effects.hintAt > 0) {
-                    val u = (now - effects.hintAt) / 1_650e6f
-                    if (u in 0f..1f) grow = 1f + abs(sin(u * PI.toFloat() * 3)) * 0.1f
-                }
+                val hinted = effects.hintTile == v
+                // one soft pulse every 1.1 seconds; phones with animations off get a steady glow
+                val pulse = if (calm) 1f else abs(sin((now - effects.hintAt) / 1_100e6f * PI.toFloat()))
+                if (hinted && !calm) grow = 1f + pulse * 0.08f
                 if (effects.waveAt > 0) {
                     val goalRow = (v - 1) / cols
                     val goalCol = (v - 1) % cols
@@ -308,7 +336,7 @@ fun PuzzleBoard(
                 drawRoundRect(Color.Black.copy(alpha = 0.22f), Offset(left.toFloat(), top + 8 * density), Size(side.toFloat(), side - 6 * density), radius)
                 if (ok) glowAround(left.toFloat(), top.toFloat(), side.toFloat(), Color.White, 0.22f)
                 drawImage(sprite(v, ok), dstOffset = IntOffset(left, top), dstSize = IntSize(side, side))
-                if (effects.hintTile == v && grow > 1f) glowAround(left.toFloat(), top.toFloat(), side.toFloat(), Color(0xFFFFE9A8), 0.9f)
+                if (hinted) glowAround(left.toFloat(), top.toFloat(), side.toFloat(), Color(0xFFFFE9A8), 0.5f + 0.5f * pulse)
                 val since = (now - anim.snap[v]) / 400e6f
                 if (anim.snap[v] > 0 && since in 0f..1f) {
                     val centre = Offset(left + side / 2f, top + side / 2f)
@@ -319,7 +347,28 @@ fun PuzzleBoard(
             // inner shadow at the top of the well
             drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent), 0f, 16 * density), size = Size(size.width, 16 * density))
         }
+        val at = if (finger && effects.hintTile != 0) engine.indexOfTile(effects.hintTile) else -1
+        if (at >= 0) Finger(
+            x = (gap + (at % cols) * (cell + gap) + cell * 0.52f) / density,
+            y = (gap + (at / cols) * (cell + gap) + cell * 0.45f) / density,
+            size = cell / density * 0.44f,
+            calm = calm,
+        )
     }
+}
+
+/** A hand that taps the tile under it. It takes no touches itself. Position and size in dp. */
+@Composable
+private fun Finger(x: Float, y: Float, size: Float, calm: Boolean) {
+    val lift = if (calm) 0f else {
+        val beat = rememberInfiniteTransition(label = "finger")
+        beat.animateFloat(0f, 8f, infiniteRepeatable(tween(550), RepeatMode.Reverse), label = "lift").value
+    }
+    Icon(
+        Icons.Rounded.TouchApp, null,
+        Modifier.offset(x.dp, (y + lift).dp).size(size.dp).shadow(6.dp, CircleShape).background(Color(0xFFFFE9A8), CircleShape).padding((size * 0.14f).dp),
+        tint = Color(0xFF3A1C66),
+    )
 }
 
 private fun DrawScope.glowAround(x: Float, y: Float, side: Float, color: Color, alpha: Float) {

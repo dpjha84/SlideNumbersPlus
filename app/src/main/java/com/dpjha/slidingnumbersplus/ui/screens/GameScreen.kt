@@ -69,6 +69,7 @@ import com.dpjha.slidingnumbersplus.ui.AppViewModel
 import com.dpjha.slidingnumbersplus.ui.Attempt
 import com.dpjha.slidingnumbersplus.ui.Chip
 import com.dpjha.slidingnumbersplus.ui.GoldButton
+import com.dpjha.slidingnumbersplus.ui.Pill
 import com.dpjha.slidingnumbersplus.ui.RoundButton
 import com.dpjha.slidingnumbersplus.ui.Small
 import com.dpjha.slidingnumbersplus.services.AdsPause
@@ -89,7 +90,11 @@ import com.dpjha.slidingnumbersplus.ui.theme.Gold
 import com.dpjha.slidingnumbersplus.ui.theme.Display
 import com.dpjha.slidingnumbersplus.ui.theme.Ink
 import com.dpjha.slidingnumbersplus.ui.theme.Teal
+import com.dpjha.slidingnumbersplus.game.Guide
+import com.dpjha.slidingnumbersplus.game.Solver
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GameScreen(vm: AppViewModel, attempt: Attempt, calm: Boolean, onNext: () -> Unit) {
@@ -114,6 +119,29 @@ fun GameScreen(vm: AppViewModel, attempt: Attempt, calm: Boolean, onNext: () -> 
         effects.wave()
         delay(1400)
         vm.winShown = true
+    }
+
+    // first steps: level 1 points at every next tile, and levels 1 to 5 offer a free hint to a stuck player
+    val leads = result == null && Guide.leads(player, spec.level, attempt.daily)
+    val helps = result == null && Guide.helps(player, spec.level, attempt.daily)
+    var stuck by remember(attempt.id) { mutableStateOf(false) }
+    LaunchedEffect(attempt.id, turn, leads) {
+        if (!leads || session.solved) return@LaunchedEffect
+        val engine = session.engine
+        val tiles = engine.tiles()
+        val cell = withContext(Dispatchers.Default) { Solver.hint(engine.rows, engine.cols, tiles) } ?: return@LaunchedEffect
+        if (engine.tiles().contentEquals(tiles)) effects.hint(engine.tileAt(cell), engine.gapIndex())
+    }
+    LaunchedEffect(attempt.id, turn, effects.hintTile, helps) {
+        stuck = helps && !leads && effects.hintTile == 0 && Guide.lost(moves, session.par)
+        if (!helps || leads || effects.hintTile != 0 || stuck) return@LaunchedEffect
+        delay(Guide.STUCK_AFTER_MS)
+        stuck = true
+    }
+    fun showHint(tile: Int) {
+        effects.hint(tile, session.engine.gapIndex())
+        // the first levels say this above the board instead
+        if (!helps) vm.message = "Tap $tile, the glowing tile"
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -141,6 +169,23 @@ fun GameScreen(vm: AppViewModel, attempt: Attempt, calm: Boolean, onNext: () -> 
                 }
                 Meter("3 stars within", "${session.par}")
             }
+            if (Guide.helps(player, spec.level, attempt.daily) || (result?.firstClear == true && !attempt.daily && spec.level <= Guide.FREE_HELP_LEVELS)) {
+                // always the same height, so the board does not jump when the line changes
+                Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+                    val line = when {
+                        !helps -> null
+                        !leads && effects.hintTile != 0 -> "Tap ${effects.hintTile}, the glowing tile"
+                        else -> Guide.line(spec.level, session.moves > 0, effects.hintTile)
+                    }
+                    if (stuck) Pill("Stuck? Tap for a free hint") {
+                        stuck = false
+                        vm.hint(free = true, show = ::showHint)
+                    } else if (line != null) Text(
+                        line, Modifier.panel(16.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+                        fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, color = Cream,
+                    )
+                }
+            }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.BottomCenter) {
                 val cell = cellFor(maxWidth.value, maxHeight.value, spec.shape.rows, spec.shape.cols)
                 PuzzleBoard(
@@ -152,12 +197,13 @@ fun GameScreen(vm: AppViewModel, attempt: Attempt, calm: Boolean, onNext: () -> 
                     onPlaced = { value ->
                         if (!session.solved) vm.audio.play(Sfx.PLACE, 1f + (value % 8) * 0.06f)
                     },
+                    finger = leads,
                 )
             }
             Row(Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Power(Icons.AutoMirrored.Rounded.Undo, if (player.undos > 0) "Undo" else "+5 undos", player.undos, Teal, Modifier.weight(1f)) { vm.undo() }
                 Power(Icons.Rounded.Lightbulb, if (vm.hintBusy) "Thinking" else if (player.hints > 0) "Hint" else "+3 hints", player.hints, Color(0xFFFFC54D), Modifier.weight(1f)) {
-                    vm.hint { effects.hint(it) }
+                    vm.hint(show = ::showHint)
                 }
                 Power(Icons.Rounded.Bolt, if (player.frees > 0) "Free moves" else "+1 pack", player.frees, Color(0xFFFF9AD0), Modifier.weight(1f)) { vm.useFreeMoves() }
             }

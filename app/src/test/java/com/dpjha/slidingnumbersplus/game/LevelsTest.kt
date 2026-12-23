@@ -106,7 +106,7 @@ class LevelsTest {
     }
 
     private companion object {
-        const val LEVEL_HASH = -7269066373528903024L
+        const val LEVEL_HASH = 7062273949617536678L
         const val DAILY_HASH = -4660079257420608671L
     }
 }

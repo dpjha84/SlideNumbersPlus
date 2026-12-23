@@ -11,6 +11,7 @@ import com.dpjha.slidingnumbersplus.audio.GameAudio
 import com.dpjha.slidingnumbersplus.audio.Sfx
 import com.dpjha.slidingnumbersplus.data.GameStore
 import com.dpjha.slidingnumbersplus.game.Item
+import com.dpjha.slidingnumbersplus.game.Guide
 import com.dpjha.slidingnumbersplus.game.LevelSpec
 import com.dpjha.slidingnumbersplus.game.Levels
 import com.dpjha.slidingnumbersplus.game.Player
@@ -29,7 +30,10 @@ import kotlinx.coroutines.withContext
 enum class Screen { HOME, LEVELS, GAME, REWARDS, THEMES, SHOP, PASSPORT, STATS, RANKINGS, SETTINGS }
 
 /** One board being played. [id] changes whenever the board is dealt afresh. */
-class Attempt(val spec: LevelSpec, val session: Session, val daily: Boolean, val id: Int)
+class Attempt(val spec: LevelSpec, val session: Session, val daily: Boolean, val id: Int) {
+    /** The last way of leaving that was reported, so the same one is not counted twice. */
+    var quit: Pair<String, Int>? = null
+}
 
 fun today(): Long = System.currentTimeMillis() / 86_400_000L
 
@@ -64,7 +68,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         audio.soundOn = player.soundOn
         audio.hapticsOn = player.hapticsOn
         audio.musicOn = player.musicOn
-        applyScene()
+        // a first-time player meets the puzzle, not the menu
+        if (Guide.startsOnBoard(player)) start(1, fresh = false) else applyScene()
     }
 
     /** The level whose city and sky are behind the menus. */
@@ -110,6 +115,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun goHome() {
+        reportQuit("home")
         click()
         result = null
         screen = Screen.HOME
@@ -129,6 +135,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         click()
+        start(level, fresh)
+    }
+
+    private fun start(level: Int, fresh: Boolean) {
         val spec = Levels.spec(level)
         val saved = player.board?.takeIf { !fresh && it.level == level }
         val session = if (saved != null) {
@@ -150,6 +160,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun deal(next: Attempt) {
         if (next.daily) Telemetry.dailyStart() else Telemetry.levelStart(next.spec.level, next.spec.city)
+        if (Guide.leads(player, next.spec.level, next.daily)) Telemetry.guideStart()
         Telemetry.onBoard(next.spec.level, next.daily)
         attempt = next
         lastHint = null
@@ -163,7 +174,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restart() {
         val a = attempt ?: return
+        reportQuit("restart")
         if (a.daily) playDaily() else play(a.spec.level, fresh = true)
+    }
+
+    /** Records where a player gave up on a board. */
+    fun reportQuit(how: String) {
+        val a = attempt ?: return
+        if (screen != Screen.GAME || result != null || a.session.solved) return
+        val now = how to a.session.moves
+        if (a.quit == now) return
+        a.quit = now
+        Telemetry.levelQuit(if (a.daily) 0 else a.spec.level, how, a.session.moves, a.session.engine.inPlaceCount())
     }
 
     /** Taps a board cell. Returns false when that tile cannot move. */
@@ -192,6 +214,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun finish(a: Attempt) {
+        if (Guide.leads(player, a.spec.level, a.daily)) Telemetry.guideEnd()
         val won = if (a.daily) {
             Rules.winDaily(player, today(), a.session, a.spec.best)
         } else {
@@ -222,13 +245,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         changed(a)
     }
 
-    /** Looks for the next tile to move and calls [show] with its number. */
-    fun hint(show: (Int) -> Unit) {
+    /** Looks for the next tile to move and calls [show] with its number. [free] leaves the player's own hints alone. */
+    fun hint(free: Boolean = false, show: (Int) -> Unit) {
         val a = attempt ?: return
         if (result != null || hintBusy) return
         val paid = lastHint
         if (paid != null && paid.first == a.session.engine.tiles().toList()) return show(paid.second)
-        if (player.hints <= 0) {
+        if (!free && player.hints <= 0) {
             emptyBooster = Item.HINTS
             return
         }
@@ -242,8 +265,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             // ignore the answer if the board moved on while we were thinking
             if (cell == null || attempt !== a || !engine.tiles().contentEquals(tiles)) return@launch
             a.session.markAssisted()
-            update(player.copy(hints = player.hints - 1, stats = player.stats.copy(hintsUsed = player.stats.hintsUsed + 1)))
-            Telemetry.boosterUsed("hint", a.spec.level)
+            update(player.copy(hints = if (free) player.hints else player.hints - 1, stats = player.stats.copy(hintsUsed = player.stats.hintsUsed + 1)))
+            Telemetry.boosterUsed(if (free) "free_hint" else "hint", a.spec.level)
             val tile = engine.tileAt(cell)
             lastHint = tiles.toList() to tile
             show(tile)
@@ -317,6 +340,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Applies a save that came from the cloud. */
     fun mergeCloud(cloud: Player) {
         val merged = Rules.merge(player, cloud)
+        // a returning player on a new phone was dropped into level 1 before their save arrived
+        val a = attempt
+        if (screen == Screen.GAME && a != null && !a.daily && a.session.moves == 0 && player.reached == 1 && merged.reached > 1) {
+            attempt = null
+            screen = Screen.HOME
+            update(merged.copy(level = merged.level.coerceAtMost(merged.reached)))
+            applyScene()
+            return
+        }
         // do not swap the board under the player's finger
         update(merged.copy(level = if (screen == Screen.GAME) player.level else merged.level.coerceAtMost(merged.reached)))
     }

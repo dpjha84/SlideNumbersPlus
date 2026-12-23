@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        if (!isChangingConfigurations) vm.reportQuit("left_app")
         PlayGamesService.sync(this, { vm.player }, vm::mergeCloud)
         super.onStop()
     }

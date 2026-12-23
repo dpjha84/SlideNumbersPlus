@@ -180,15 +180,14 @@ def main():
         if not (tap_text("Wait") or tap_text("Consent")):
             break
         time.sleep(5)
-    shot("01-home", 2)
+    shot("01-first-launch", 2)
 
     report_hangs()
     print(adb("shell", "dumpsys", "gfxinfo", PACKAGE, check=False)[:1500], flush=True)
 
     # level 1 is the same for everyone: play it to the end
-    tap_text("Play")
-    time.sleep(4)
-    path = solve([3, 1, 2, 4, 7, 0, 8, 5, 6], 3, 3)
+    # a new player starts on the board, with no tap on Play
+    path = solve([1, 2, 3, 4, 0, 5, 7, 8, 6], 3, 3)
     cells = board_cells(3, 3)
     print("solution", path, flush=True)
     tap(cells[path[0]])
@@ -197,11 +196,7 @@ def main():
     adb("shell", "am", "force-stop", PACKAGE)
     launch()
     shot("01b-splash", 3)
-    shot("02-resume-home", 8)
-    if not tap_text("Resume"):
-        raise SystemExit("the saved board was not offered")
-    time.sleep(3)
-    shot("03-resumed-board", 0)
+    shot("03-resumed-board", 8)
     for cell in path[1:]:
         tap(cells[cell])
         time.sleep(0.4)
