@@ -27,6 +27,10 @@
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="false" />
+        <!-- One activity holds every page, so Telemetry reports the pages itself. -->
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
         <!-- Firebase Analytics is for game insight only: no advertising id, no ad personalisation. -->
         <meta-data
             android:name="google_analytics_adid_collection_enabled"

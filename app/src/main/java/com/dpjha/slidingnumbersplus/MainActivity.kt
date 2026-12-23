@@ -49,6 +49,7 @@ import com.dpjha.slidingnumbersplus.services.Ads
 import com.dpjha.slidingnumbersplus.services.BannerAd
 import com.dpjha.slidingnumbersplus.services.AdsPause
 import com.dpjha.slidingnumbersplus.services.PlayGamesService
+import com.dpjha.slidingnumbersplus.services.Telemetry
 import com.dpjha.slidingnumbersplus.services.askForReview
 import com.dpjha.slidingnumbersplus.ui.AppViewModel
 import com.dpjha.slidingnumbersplus.ui.Screen
@@ -122,14 +123,16 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = screen != Screen.HOME) { vm.back() }
         // an empty booster is marked "Ad" with what it pays, so tapping it plays the ad straight away
         LaunchedEffect(screen) { vm.audio.inPuzzle = screen == Screen.GAME }
+        val page = if (screen == Screen.GAME && vm.attempt?.daily == true) "daily" else screen.name.lowercase()
+        LaunchedEffect(page) { Telemetry.screen(page) }
         val wanted = vm.emptyBooster
         LaunchedEffect(wanted) {
             if (wanted == null) return@LaunchedEffect
             vm.emptyBooster = null
             when {
-                AdsPause.active() -> vm.refill(wanted)
+                AdsPause.active() -> vm.refill(wanted, "free")
                 !ads.hasRewarded -> vm.message = "Get more in the shop."
-                ads.rewardedReady -> ads.showRewarded { vm.refill(wanted) }
+                ads.rewardedReady -> ads.showRewarded { vm.refill(wanted, "ad") }
                 else -> {
                     ads.retryRewarded()
                     vm.message = "Ad not ready yet. Try again in a few seconds."
@@ -239,11 +242,16 @@ class MainActivity : ComponentActivity() {
 
     private fun homeActions() = HomeActions(
         share = {
+            Telemetry.tapped("share")
             val text = "I'm on level ${vm.player.level} of Sliding Numbers: City Puzzle. Come travel with me: ${storeLink()}"
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share"))
         },
-        follow = { view(INSTAGRAM) },
+        follow = {
+            Telemetry.tapped("follow")
+            view(INSTAGRAM)
+        },
         rate = {
+            Telemetry.tapped("rate")
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")))
             } catch (e: ActivityNotFoundException) {

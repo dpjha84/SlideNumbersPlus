@@ -68,6 +68,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         audio.soundOn = player.soundOn
         audio.hapticsOn = player.hapticsOn
         audio.musicOn = player.musicOn
+        reportProgress()
         // a first-time player meets the puzzle, not the menu
         if (Guide.startsOnBoard(player)) start(1, fresh = false) else applyScene()
     }
@@ -87,6 +88,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         player = next
         store.save(next)
     }
+
+    private fun reportProgress() = Telemetry.progress(player, Rules.liveStreak(player, today()))
 
     fun click() = audio.play(Sfx.CLICK)
 
@@ -159,8 +162,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun deal(next: Attempt) {
-        if (next.daily) Telemetry.dailyStart() else Telemetry.levelStart(next.spec.level, next.spec.city)
-        if (Guide.leads(player, next.spec.level, next.daily)) Telemetry.guideStart()
+        if (next.daily) Telemetry.dailyStart() else Telemetry.levelStart(next.spec.level, next.spec.city, next.session.moves > 0)
+        if (next.session.moves == 0 && Guide.leads(player, next.spec.level, next.daily)) Telemetry.guideStart()
         Telemetry.onBoard(next.spec.level, next.daily)
         attempt = next
         lastHint = null
@@ -223,8 +226,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         update(won.player)
         result = won
         val s = a.session
-        if (a.daily) Telemetry.dailyEnd(won.stars, s.moves, won.player.streak)
-        else Telemetry.levelEnd(a.spec.level, won.stars, s.moves, s.assisted)
+        if (a.daily) Telemetry.dailyEnd(won.stars, s.moves, won.player.streak, won.firstClear)
+        else Telemetry.levelEnd(a.spec.level, won.stars, s.moves, s.assisted, won.firstClear)
+        if (won.chest != null) Telemetry.streakChest(won.player.streak)
+        reportProgress()
     }
 
     fun undo() {
@@ -235,7 +240,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (player.undos <= 0) {
-            emptyBooster = Item.UNDOS
+            ranOut(Item.UNDOS)
             return
         }
         if (a.session.undo().isEmpty()) return
@@ -252,7 +257,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val paid = lastHint
         if (paid != null && paid.first == a.session.engine.tiles().toList()) return show(paid.second)
         if (!free && player.hints <= 0) {
-            emptyBooster = Item.HINTS
+            ranOut(Item.HINTS)
             return
         }
         click()
@@ -281,7 +286,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (player.frees <= 0) {
-            emptyBooster = Item.FREES
+            ranOut(Item.FREES)
             return
         }
         click()
@@ -292,9 +297,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         changed(a)
     }
 
-    /** Pays out for a rewarded ad watched to the end. */
-    fun refill(item: Item) {
+    private fun ranOut(item: Item) {
+        emptyBooster = item
+        Telemetry.boosterEmpty(item.name.lowercase())
+    }
+
+    /** Pays out for a rewarded ad watched to the end, or for nothing while ads are paused. */
+    fun refill(item: Item, source: String) {
         update(Rules.refill(player, item))
+        Telemetry.boosterRefill(item.name.lowercase(), source)
         audio.play(Sfx.COIN)
         message = "You got ${Rules.refillText(item)}"
     }
@@ -322,12 +333,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         click()
+        val bought = Rules.skins.firstOrNull { it.id == id && id !in player.ownedSkins }
         update(next)
+        if (bought != null) {
+            if (bought.gems > 0) Telemetry.purchase("theme_$id", bought.gems, "gems") else Telemetry.purchase("theme_$id", bought.coins)
+        }
+        Telemetry.themeSelected(id)
     }
 
     fun claim(id: String) {
         audio.play(Sfx.COIN)
         update(Rules.claim(player, id))
+        Telemetry.rewardClaimed(id)
     }
 
     fun addCoins(coins: Int) {
@@ -346,11 +363,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             attempt = null
             screen = Screen.HOME
             update(merged.copy(level = merged.level.coerceAtMost(merged.reached)))
+            reportProgress()
             applyScene()
             return
         }
         // do not swap the board under the player's finger
         update(merged.copy(level = if (screen == Screen.GAME) player.level else merged.level.coerceAtMost(merged.reached)))
+        reportProgress()
     }
 
     fun toggleMusic() {
